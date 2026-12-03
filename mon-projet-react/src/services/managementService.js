@@ -22,6 +22,11 @@ import {
   MEMBER_BADGE_STATUS,
   PROJECT_REFERENCE_DATE_ISO,
 } from '../data/managementMockData.js';
+import {
+  INITIAL_TREASURY_TRANSACTIONS,
+  TRANSACTION_TYPES,
+  TREASURY_TRANSACTIONS_STORAGE_KEY,
+} from '../data/treasuryMockData.js';
 import { getCurrentUser } from './authService.js';
 
 /**
@@ -46,9 +51,24 @@ const MANAGEMENT_ACTIVITY_FEED_STORAGE_KEY =
   'clubmanager_management_activity_feed';
 const USER_STATUS_OVERRIDES_STORAGE_KEY = 'clubmanager_user_status_overrides';
 
+function getSafeLocalStorage() {
+  try {
+    if (typeof window === 'undefined' || !window || !window.localStorage) {
+      return null;
+    }
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 function readStorageJson(key, fallback) {
   try {
-    const raw = window.localStorage.getItem(key);
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return fallback;
+    }
+    const raw = storage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -57,13 +77,28 @@ function readStorageJson(key, fallback) {
 
 function writeStorageJson(key, value) {
   try {
-    if (value === null || value === undefined) {
-      window.localStorage.removeItem(key);
-    } else {
-      window.localStorage.setItem(key, JSON.stringify(value));
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return {
+        ok: false,
+        code: 'STORAGE_WRITE_ERROR',
+        error:
+          'Impossible d’enregistrer les données dans le stockage local.',
+      };
     }
+    if (value === null || value === undefined) {
+      storage.removeItem(key);
+    } else {
+      storage.setItem(key, JSON.stringify(value));
+    }
+    return { ok: true };
   } catch {
-    // Ignore storage errors in headless environments
+    return {
+      ok: false,
+      code: 'STORAGE_WRITE_ERROR',
+      error:
+        'Impossible d’enregistrer les données dans le stockage local.',
+    };
   }
 }
 
@@ -126,6 +161,225 @@ function getActorFirstName() {
   return 'Emma';
 }
 
+function getAuthoritativeMembersSource() {
+  const persistedMembers = readStorageJson(MANAGEMENT_MEMBERS_STORAGE_KEY, null);
+  const directoryMembers = Array.isArray(persistedMembers)
+    ? persistedMembers.filter((m) => m && typeof m === 'object')
+    : [...INITIAL_ASSOCIATION_MEMBERS];
+
+  const existingIds = new Set(
+    directoryMembers
+      .map((m) => (typeof m.id === 'string' ? m.id.trim() : ''))
+      .filter(Boolean)
+  );
+  const existingEmails = new Set(
+    directoryMembers
+      .map((m) =>
+        typeof m.email === 'string' ? m.email.trim().toLowerCase() : ''
+      )
+      .filter(Boolean)
+  );
+
+  // Emma Martin (ROLES.PRESIDENT) est définie dans MOCK_USERS et non dans les 5 lignes
+  // initiales de l'annuaire Figma ; on ne l'ajoute en complément que si l'annuaire persisté
+  // ne la surcharge pas déjà (par ID ou e-mail).
+  const supplementalPresidents = MOCK_USERS.filter((u) => {
+    if (!u || u.role !== ROLES.PRESIDENT) {
+      return false;
+    }
+    const uId = typeof u.id === 'string' ? u.id.trim() : '';
+    const uEmail =
+      typeof u.email === 'string' ? u.email.trim().toLowerCase() : '';
+    return (
+      Boolean(uId && uEmail) &&
+      !existingIds.has(uId) &&
+      !existingEmails.has(uEmail)
+    );
+  }).map((u) => ({
+    ...u,
+    membershipAccessStatus:
+      u.membershipAccessStatus || MEMBER_BADGE_STATUS.ACTIVE,
+    badgeLabel: u.badgeLabel || MEMBER_BADGE_STATUS.ACTIVE,
+  }));
+
+  return [...directoryMembers, ...supplementalPresidents];
+}
+
+/**
+ * Résout de manière stricte et non ambiguë le membre réel correspondant à une session :
+ * - Refuse les identifiants ou e-mails vides.
+ * - Exige exactement une correspondance par ID et une correspondance par e-mail
+ *   désignant le même enregistrement dans l'annuaire autoritaire.
+ */
+export function resolveAuthoritativeMember(user) {
+  if (!user || typeof user !== 'object') {
+    return {
+      ok: false,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      member: null,
+    };
+  }
+
+  const cleanId = typeof user.id === 'string' ? user.id.trim() : '';
+  const cleanEmail =
+    typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+
+  if (!cleanId || !cleanEmail) {
+    return {
+      ok: false,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      member: null,
+    };
+  }
+
+  const membersSource = getAuthoritativeMembersSource();
+  const idMatches = membersSource.filter(
+    (m) => m && typeof m.id === 'string' && m.id.trim() === cleanId
+  );
+  const emailMatches = membersSource.filter(
+    (m) =>
+      m &&
+      typeof m.email === 'string' &&
+      m.email.trim().toLowerCase() === cleanEmail
+  );
+
+  if (
+    idMatches.length !== 1 ||
+    emailMatches.length !== 1 ||
+    idMatches[0] !== emailMatches[0]
+  ) {
+    return {
+      ok: false,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      member: null,
+    };
+  }
+
+  return {
+    ok: true,
+    code: null,
+    member: idMatches[0],
+  };
+}
+
+export function isMemberInactiveOrRevoked(user, matchedMember = null) {
+  if (!user) {
+    return true;
+  }
+
+  const isSessionInactiveOrRevoked =
+    user.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
+    user.membershipAccessStatus === MEMBER_BADGE_STATUS.REVOQUEE;
+
+  if (isSessionInactiveOrRevoked) {
+    return true;
+  }
+
+  const memberRecord =
+    matchedMember || resolveAuthoritativeMember(user).member;
+
+  if (!memberRecord) {
+    return true;
+  }
+
+  return (
+    memberRecord.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
+    memberRecord.membershipAccessStatus === MEMBER_BADGE_STATUS.REVOQUEE ||
+    memberRecord.badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE
+  );
+}
+
+function requireActiveTreasurerAccess() {
+  const user = getCurrentUser();
+  if (!user) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'UNAUTHENTICATED',
+      error:
+        'Session expirée. Connecte-toi pour enregistrer une activité de trésorerie.',
+    };
+  }
+
+  if (user.role === ROLES.ADMIN) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'FORBIDDEN_ROLE',
+      error: 'Action réservée au trésorier de l’association.',
+    };
+  }
+
+  if (
+    user.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
+    user.membershipAccessStatus === MEMBER_BADGE_STATUS.REVOQUEE
+  ) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'INACTIVE_OR_REVOKED_MEMBER',
+      error:
+        'Seuls les membres acceptés et actifs peuvent enregistrer une activité de trésorerie.',
+    };
+  }
+
+  const resolution = resolveAuthoritativeMember(user);
+  if (!resolution.ok) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      error:
+        'Session incohérente ou introuvable dans l’annuaire de l’association.',
+    };
+  }
+
+  if (isMemberInactiveOrRevoked(user, resolution.member)) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'INACTIVE_OR_REVOKED_MEMBER',
+      error:
+        'Seuls les membres acceptés et actifs peuvent enregistrer une activité de trésorerie.',
+    };
+  }
+
+  if (resolution.member.role !== user.role) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      error:
+        'Le rôle de la session ne correspond pas au rôle enregistré dans l’annuaire.',
+    };
+  }
+
+  if (resolution.member.role !== ROLES.TREASURER) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'FORBIDDEN_ROLE',
+      error: 'Action réservée au trésorier de l’association.',
+    };
+  }
+
+  return {
+    ok: true,
+    authorized: true,
+    accessDenied: false,
+    code: null,
+    error: null,
+    user,
+  };
+}
+
 export function requireBoardManagerAccess() {
   const user = getCurrentUser();
   if (!user) {
@@ -140,42 +394,70 @@ export function requireBoardManagerAccess() {
 
   // Règle métier n°5 : Seuls les membres acceptés et actifs peuvent occuper les fonctions du bureau
   // (le compte ADMINISTRATEUR n'est pas un membre étudiant mais relève de FORBIDDEN_ROLE sur la gestion courante)
-  if (user.role !== ROLES.ADMIN) {
-    const cleanEmail = String(user.email || '').trim().toLowerCase();
-    const persistedMembers = readStorageJson(MANAGEMENT_MEMBERS_STORAGE_KEY, null);
-    const membersSource = Array.isArray(persistedMembers)
-      ? persistedMembers
-      : INITIAL_ASSOCIATION_MEMBERS;
-    const matchedMember = membersSource.find(
-      (m) =>
-        m &&
-        (m.id === user.id ||
-          String(m.email || '').toLowerCase() === cleanEmail)
-    );
-    const isRevokedInDirectory = Boolean(
-      matchedMember &&
-        (matchedMember.membershipAccessStatus === MEMBER_BADGE_STATUS.REVOQUEE ||
-          matchedMember.badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE)
-    );
+  if (user.role === ROLES.ADMIN) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'FORBIDDEN_ROLE',
+      error:
+        'Action réservée à la présidence ou au secrétariat général de l’association.',
+    };
+  }
 
-    if (
-      user.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
-      user.membershipAccessStatus === MEMBER_BADGE_STATUS.REVOQUEE ||
-      isRevokedInDirectory
-    ) {
-      return {
-        ok: false,
-        authorized: false,
-        accessDenied: true,
-        code: 'INACTIVE_OR_REVOKED_MEMBER',
-        error:
-          'Seuls les membres acceptés et actifs peuvent exercer une fonction de gestion.',
-      };
-    }
+  if (
+    user.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
+    user.membershipAccessStatus === MEMBER_BADGE_STATUS.REVOQUEE
+  ) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'INACTIVE_OR_REVOKED_MEMBER',
+      error:
+        'Seuls les membres acceptés et actifs peuvent exercer une fonction de gestion.',
+    };
+  }
+
+  const resolution = resolveAuthoritativeMember(user);
+  if (!resolution.ok) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      error:
+        'Session incohérente ou introuvable dans l’annuaire de l’association.',
+    };
+  }
+
+  if (isMemberInactiveOrRevoked(user, resolution.member)) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'INACTIVE_OR_REVOKED_MEMBER',
+      error:
+        'Seuls les membres acceptés et actifs peuvent exercer une fonction de gestion.',
+    };
+  }
+
+  if (resolution.member.role !== user.role) {
+    return {
+      ok: false,
+      authorized: false,
+      accessDenied: true,
+      code: 'SESSION_DIRECTORY_MISMATCH',
+      error:
+        'Le rôle de la session ne correspond pas au rôle enregistré dans l’annuaire.',
+    };
   }
 
   // Règles métier n°1, n°2, n°3, n°7 : Seuls PRESIDENT et SECRETAIRE_GENERAL gèrent l'association au quotidien
-  if (user.role !== ROLES.PRESIDENT && user.role !== ROLES.SECRETARY) {
+  if (
+    resolution.member.role !== ROLES.PRESIDENT &&
+    resolution.member.role !== ROLES.SECRETARY
+  ) {
     return {
       ok: false,
       authorized: false,
@@ -407,7 +689,7 @@ function getBoardActivityFeedStore() {
 }
 
 function saveBoardActivityFeedStore(list) {
-  writeStorageJson(MANAGEMENT_ACTIVITY_FEED_STORAGE_KEY, list);
+  return writeStorageJson(MANAGEMENT_ACTIVITY_FEED_STORAGE_KEY, list);
 }
 
 function prependBoardActivity(
@@ -439,6 +721,118 @@ function prependBoardActivity(
   const updated = [nextEntry, ...currentFeed];
   saveBoardActivityFeedStore(updated);
   return nextEntry;
+}
+
+/**
+ * Enregistre une activité financière dans le fil du bureau (category: 'TREASURY', isFinancial: true)
+ * uniquement pour un Trésorier actif autorisé.
+ * La notification UI est strictement découplée de la persistance afin qu'un échec
+ * de notification ne transforme jamais une écriture réussie en échec ou en rollback.
+ */
+export function recordTreasuryBoardActivity(text, timeLabel = 'À l’instant') {
+  const access = requireActiveTreasurerAccess();
+  if (!access.ok) {
+    return access;
+  }
+
+  const cleanText = String(text ?? '').trim();
+  if (!cleanText) {
+    return {
+      ok: false,
+      code: 'INVALID_ACTIVITY_TEXT',
+      error: 'Le libellé de l’activité financière est obligatoire.',
+    };
+  }
+
+  const resolvedTimeLabel =
+    typeof timeLabel === 'string' && timeLabel.trim()
+      ? timeLabel.trim()
+      : 'À l’instant';
+
+  const currentFeed = getBoardActivityFeedStore();
+  const nextEntry = normalizeBoardActivityEntry({
+    id: `feed-${Date.now()}`,
+    timeLabel: resolvedTimeLabel,
+    text: cleanText,
+    category: 'TREASURY',
+    isFinancial: true,
+  });
+  const updated = [nextEntry, ...currentFeed];
+  const saveResult = saveBoardActivityFeedStore(updated);
+
+  if (!saveResult.ok) {
+    return {
+      ok: false,
+      code: saveResult.code,
+      error:
+        'Impossible d’enregistrer l’activité financière dans le stockage local.',
+    };
+  }
+
+  try {
+    notifyManagementUpdated();
+  } catch {
+    // Ignore UI notification errors without invalidating persisted data
+  }
+
+  return {
+    ok: true,
+    entry: nextEntry,
+  };
+}
+
+function formatDashboardCurrencyText(amount) {
+  const numeric = Number(amount);
+  const safeAmount = Number.isFinite(numeric)
+    ? Math.round(numeric * 100) / 100
+    : 0;
+  const isNegative = safeAmount < 0;
+  const absValue = Math.abs(safeAmount);
+  const hasCents = Math.abs(absValue - Math.round(absValue)) >= 0.005;
+
+  const formattedNumber = new Intl.NumberFormat('fr-FR', {
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: hasCents ? 2 : 0,
+  })
+    .format(absValue)
+    .replace(/\u202f|\u00a0/g, ' ');
+
+  return `${isNegative ? '−' : ''}${formattedNumber} €`;
+}
+
+function computeCurrentTreasuryBalanceSummary() {
+  const stored = readStorageJson(TREASURY_TRANSACTIONS_STORAGE_KEY, null);
+  const transactions = Array.isArray(stored)
+    ? stored.filter((item) => item && typeof item === 'object' && item.id)
+    : [...INITIAL_TREASURY_TRANSACTIONS];
+
+  let totalIncome = 0;
+  let totalExpense = 0;
+
+  transactions.forEach((trx) => {
+    const amount = Number(trx?.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return;
+    }
+    const normalizedType = String(trx?.type || '')
+      .trim()
+      .toUpperCase();
+    if (normalizedType === TRANSACTION_TYPES.INCOME || normalizedType === 'RECETTE') {
+      totalIncome += amount;
+    } else if (
+      normalizedType === TRANSACTION_TYPES.EXPENSE ||
+      normalizedType === 'DEPENSE' ||
+      normalizedType === 'DÉPENSE'
+    ) {
+      totalExpense += amount;
+    }
+  });
+
+  const balance = Math.round((totalIncome - totalExpense) * 100) / 100;
+  return {
+    balance,
+    balanceText: formatDashboardCurrencyText(balance),
+  };
 }
 
 /* ==========================================================================
@@ -2121,6 +2515,10 @@ export function getManagementDashboardOverview({
           NON_FINANCIAL_ACTIVITY_CATEGORIES.has(item.category)
       );
 
+  const treasurySummary = canViewTreasury
+    ? computeCurrentTreasuryBalanceSummary()
+    : null;
+
   return {
     ok: true,
     authorized: true,
@@ -2140,17 +2538,8 @@ export function getManagementDashboardOverview({
           : 'Toutes les demandes sont traitées',
       upcomingEventsCount: eventsView.counts.upcoming,
       totalRegistrationsText: `${totalRegistrationsCount} inscriptions au total`,
-      treasuryBalance: canViewTreasury
-        ? Number(
-            String(DASHBOARD_REFERENCE_METRICS.treasuryBalanceText || '').replace(
-              /[^\d.-]/g,
-              ''
-            )
-          ) || 1840
-        : null,
-      treasuryBalanceText: canViewTreasury
-        ? DASHBOARD_REFERENCE_METRICS.treasuryBalanceText
-        : null,
+      treasuryBalance: canViewTreasury ? treasurySummary.balance : null,
+      treasuryBalanceText: canViewTreasury ? treasurySummary.balanceText : null,
       treasuryNoteText: canViewTreasury
         ? DASHBOARD_REFERENCE_METRICS.treasuryNoteText
         : null,
@@ -2183,5 +2572,6 @@ export function resetManagementDemoData() {
   writeStorageJson(EVENT_SEATS_STORAGE_KEY, null);
   writeStorageJson(LATEST_REQUEST_STORAGE_KEY, null);
   writeStorageJson(STUDENT_PROFILES_STORAGE_KEY, null);
+  writeStorageJson(TREASURY_TRANSACTIONS_STORAGE_KEY, null);
   notifyManagementUpdated();
 }
