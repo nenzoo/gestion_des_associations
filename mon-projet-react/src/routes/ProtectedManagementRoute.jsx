@@ -47,6 +47,9 @@ function ProtectedManagementRoute({
   }
 
   if (!allowedRoles.includes(user.role)) {
+    if (user.role === ROLES.TREASURER) {
+      return <Navigate to="/tresorier/tresorerie" replace />;
+    }
     if (user.role === ROLES.SECRETARY) {
       return <Navigate to="/secretaire/dashboard" replace />;
     }

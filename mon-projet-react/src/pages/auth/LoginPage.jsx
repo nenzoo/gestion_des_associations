@@ -33,9 +33,16 @@ const TEST_STUDENT_PROFILES = [
     label: 'Léa Moreau (Secrétaire)',
     email: 'lea.moreau@univ-lyon2.fr',
   },
+  {
+    label: 'Adam Benali (Trésorier)',
+    email: 'adam.benali@univ-lyon2.fr',
+  },
 ];
 
 function getDefaultRouteForRole(role) {
+  if (role === ROLES.TREASURER) {
+    return '/tresorier/tresorerie';
+  }
   if (role === ROLES.PRESIDENT) {
     return '/president/dashboard';
   }
@@ -105,11 +112,13 @@ function LoginPage() {
         requestedPath.startsWith('/presidente') ||
         requestedPath.startsWith('/president');
       const isSecretaryPath = requestedPath.startsWith('/secretaire');
+      const isTreasurerPath = requestedPath.startsWith('/tresorier');
 
       if (
         (result.user.role === ROLES.STUDENT && isStudentPath) ||
         (result.user.role === ROLES.PRESIDENT && isPresidentPath) ||
-        (result.user.role === ROLES.SECRETARY && isSecretaryPath)
+        (result.user.role === ROLES.SECRETARY && isSecretaryPath) ||
+        (result.user.role === ROLES.TREASURER && isTreasurerPath)
       ) {
         destination = requestedPath;
       }

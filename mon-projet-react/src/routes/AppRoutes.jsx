@@ -5,6 +5,7 @@ import StudentLayout from '../layouts/StudentLayout';
 import ManagementLayout from '../layouts/ManagementLayout';
 import ProtectedStudentRoute from './ProtectedStudentRoute';
 import ProtectedManagementRoute from './ProtectedManagementRoute';
+import ProtectedTreasuryRoute from './ProtectedTreasuryRoute';
 import HomePage from '../pages/public/HomePage';
 import PublicCatalogPage from '../pages/public/PublicCatalogPage';
 import LoginPage from '../pages/auth/LoginPage';
@@ -20,9 +21,9 @@ import ManagementMembersPage from '../pages/president/ManagementMembersPage';
 import ManagementEventsPage from '../pages/president/ManagementEventsPage';
 import ManagementAnnouncementsPage from '../pages/president/ManagementAnnouncementsPage';
 
-function ManagementRoutePlaceholder({ eyebrow, title, subtitle }) {
+function ManagementRoutePlaceholder({ eyebrow, title, subtitle, mode }) {
   return (
-    <>
+    <div data-treasury-mode={mode || undefined}>
       <div className="student-page-header">
         <p className="student-page-header__eyebrow">{eyebrow}</p>
         <div className="student-page-header__row">
@@ -39,7 +40,7 @@ function ManagementRoutePlaceholder({ eyebrow, title, subtitle }) {
           Vue de l’espace gestion prête à être implémentée dans la tâche dédiée.
         </p>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -56,11 +57,14 @@ function renderManagementChildRoutes({ includeTreasury = false }) {
         <Route
           path="tresorerie"
           element={
-            <ManagementRoutePlaceholder
-              eyebrow="TRÉSORERIE · LECTURE SEULE"
-              title="Trésorerie de l’association"
-              subtitle="Consultation en lecture seule du solde et des transactions (Jour 4)."
-            />
+            <ProtectedTreasuryRoute mode="readonly">
+              <ManagementRoutePlaceholder
+                eyebrow="PRÉSIDENCE · CONSULTATION"
+                title="Trésorerie de l’association"
+                subtitle="Consultation en lecture seule du solde et des transactions (Jour 4)."
+                mode="readonly"
+              />
+            </ProtectedTreasuryRoute>
           }
         />
       )}
@@ -134,6 +138,35 @@ function AppRoutes() {
         }
       >
         {renderManagementChildRoutes({ includeTreasury: false })}
+      </Route>
+
+      {/* Espace Trésorerie protégé (rôle Trésorier requis, mode édition) */}
+      <Route
+        path="/tresorier"
+        element={
+          <ProtectedTreasuryRoute mode="edit">
+            <ManagementLayout />
+          </ProtectedTreasuryRoute>
+        }
+      >
+        <Route index element={<Navigate to="tresorerie" replace />} />
+        <Route
+          path="tresorerie"
+          element={
+            <ManagementRoutePlaceholder
+              eyebrow="ESPACE TRÉSORERIE · MODE ÉDITION"
+              title="Les comptes, en toute clarté."
+              subtitle="Gestion complète des transactions financières (interface complète en sous-tâche 4.2.2)."
+              mode="edit"
+            />
+          }
+        />
+        <Route
+          path="profil"
+          element={<StudentProfilePage securityPath="/tresorier/securite" />}
+        />
+        <Route path="securite" element={<StudentSecurityPage />} />
+        <Route path="*" element={<Navigate to="tresorerie" replace />} />
       </Route>
 
       {/* Redirection par défaut vers l'accueil */}

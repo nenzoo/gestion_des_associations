@@ -7,7 +7,7 @@ import {
 import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
 import './StudentPages.css';
 
-function StudentProfilePage() {
+function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
   const initialProfile = getStudentProfile();
 
   const [profile, setProfile] = useState(initialProfile);
@@ -301,7 +301,7 @@ function StudentProfilePage() {
             </p>
 
             <Link
-              to="/etudiant/securite"
+              to={securityPath}
               className="student-btn-secondary"
               data-node-id="2:58756"
             >

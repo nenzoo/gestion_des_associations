@@ -563,28 +563,81 @@ export function loginWithCredentials({ email, password }) {
     };
   }
 
-  const matchedUser = MOCK_USERS.find(
-    (u) => u.email.toLowerCase() === cleanEmail
-  );
-
   const members = readPersistedMembersList();
+
+  const isSupersededByDirectoryMember = (...candidateIds) => {
+    const cleanIds = candidateIds
+      .map((id) => (typeof id === 'string' ? id.trim() : ''))
+      .filter(Boolean);
+    if (cleanIds.length === 0) {
+      return false;
+    }
+
+    const directoryRecord = members.find(
+      (member) =>
+        member &&
+        typeof member.id === 'string' &&
+        cleanIds.includes(member.id.trim())
+    );
+    if (!directoryRecord) {
+      return false;
+    }
+
+    const directoryEmail =
+      typeof directoryRecord.email === 'string'
+        ? directoryRecord.email.trim().toLowerCase()
+        : '';
+    return Boolean(directoryEmail && directoryEmail !== cleanEmail);
+  };
+
+  const rawMatchedUser = MOCK_USERS.find(
+    (u) => String(u.email || '').trim().toLowerCase() === cleanEmail
+  );
+  const matchedUser =
+    rawMatchedUser && !isSupersededByDirectoryMember(rawMatchedUser.id)
+      ? rawMatchedUser
+      : null;
+
   const matchedMember = members.find(
-    (m) => String(m.email || '').toLowerCase() === cleanEmail
+    (m) => String(m.email || '').trim().toLowerCase() === cleanEmail
   );
 
   const requests = readPersistedRequestsList();
-  const matchedRequest =
-    requests.find((req) => String(req.email || '').toLowerCase() === cleanEmail) ||
+  const rawMatchedRequest =
+    requests.find(
+      (req) => String(req.email || '').trim().toLowerCase() === cleanEmail
+    ) ||
     INITIAL_MEMBERSHIP_REQUESTS.find(
-      (req) => String(req.email || '').toLowerCase() === cleanEmail
+      (req) => String(req.email || '').trim().toLowerCase() === cleanEmail
     );
+  const matchedRequest =
+    rawMatchedRequest &&
+    !isSupersededByDirectoryMember(
+      rawMatchedRequest.userId,
+      rawMatchedRequest.id ? `usr-${rawMatchedRequest.id}` : ''
+    )
+      ? rawMatchedRequest
+      : null;
 
   const decisions = readPersistedDecisionsList();
-  const matchedDecision = decisions.find(
-    (dec) => String(dec.email || '').toLowerCase() === cleanEmail
+  const rawMatchedDecision = decisions.find(
+    (dec) => String(dec.email || '').trim().toLowerCase() === cleanEmail
   );
+  const matchedDecision =
+    rawMatchedDecision &&
+    !isSupersededByDirectoryMember(
+      rawMatchedDecision.userId,
+      rawMatchedDecision.requestId ? `usr-${rawMatchedDecision.requestId}` : '',
+      rawMatchedDecision.id ? `usr-${rawMatchedDecision.id}` : ''
+    )
+      ? rawMatchedDecision
+      : null;
 
-  const statusOverride = readUserStatusOverride(cleanEmail);
+  const rawStatusOverride = readUserStatusOverride(cleanEmail);
+  const statusOverride =
+    rawStatusOverride && !isSupersededByDirectoryMember(rawStatusOverride.id)
+      ? rawStatusOverride
+      : null;
 
   let sessionUser;
 
@@ -593,6 +646,10 @@ export function loginWithCredentials({ email, password }) {
       ...matchedUser,
       ...(matchedMember
         ? {
+            id: matchedMember.id || matchedUser.id,
+            firstName: matchedMember.firstName || matchedUser.firstName,
+            lastName: matchedMember.lastName || matchedUser.lastName,
+            email: String(matchedMember.email || matchedUser.email).trim(),
             role: matchedMember.role || matchedUser.role,
             membershipStatus:
               matchedMember.membershipStatus || matchedUser.membershipStatus,
@@ -608,7 +665,7 @@ export function loginWithCredentials({ email, password }) {
       id: matchedMember.id,
       firstName: matchedMember.firstName,
       lastName: matchedMember.lastName,
-      email: cleanEmail,
+      email: String(matchedMember.email || cleanEmail).trim(),
       studentNumber: matchedMember.studentNumber,
       role: matchedMember.role || ROLES.STUDENT,
       membershipStatus:
@@ -666,6 +723,28 @@ export function loginWithCredentials({ email, password }) {
     sessionUser = {
       ...sessionUser,
       ...statusOverride,
+      ...(matchedMember
+        ? {
+            id: matchedMember.id,
+            firstName: matchedMember.firstName,
+            lastName: matchedMember.lastName,
+            email: String(matchedMember.email || cleanEmail).trim(),
+            role: matchedMember.role || ROLES.STUDENT,
+            membershipStatus:
+              matchedMember.membershipStatus || MEMBERSHIP_STATUS.ACCEPTEE,
+            membershipAccessStatus:
+              matchedMember.membershipAccessStatus ===
+                MEMBER_BADGE_STATUS.REVOQUEE ||
+              matchedMember.badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE ||
+              statusOverride.membershipAccessStatus ===
+                MEMBER_BADGE_STATUS.REVOQUEE
+                ? MEMBER_BADGE_STATUS.REVOQUEE
+                : matchedMember.membershipAccessStatus ||
+                  matchedMember.badgeLabel ||
+                  statusOverride.membershipAccessStatus ||
+                  MEMBER_BADGE_STATUS.ACTIVE,
+          }
+        : {}),
     };
   }
 

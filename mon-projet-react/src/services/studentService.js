@@ -1,4 +1,5 @@
-import { MEMBERSHIP_STATUS } from '../data/authMockData.js';
+import { MEMBERSHIP_STATUS, MOCK_USERS } from '../data/authMockData.js';
+import { INITIAL_ASSOCIATION_MEMBERS } from '../data/managementMockData.js';
 import {
   EVENT_CATEGORIES,
   PUBLIC_ANNOUNCEMENTS,
@@ -31,6 +32,7 @@ const STUDENT_PROFILES_STORAGE_KEY = 'clubmanager_student_profiles';
 const STUDENT_REGISTRATIONS_STORAGE_KEY = 'clubmanager_student_registrations';
 const EVENT_SEATS_STORAGE_KEY = 'clubmanager_event_seats';
 const PASSWORD_HASHES_STORAGE_KEY = 'clubmanager_student_password_hashes';
+const MANAGEMENT_MEMBERS_STORAGE_KEY = 'clubmanager_management_members';
 const MANAGEMENT_EVENTS_STORAGE_KEY = 'clubmanager_management_events';
 const MANAGEMENT_ANNOUNCEMENTS_STORAGE_KEY =
   'clubmanager_management_announcements';
@@ -102,19 +104,84 @@ function getExpectedPasswordDigestForUser(userKey) {
   );
 }
 
-function notifyUserUpdated() {
+function getSafeLocalStorage() {
+  try {
+    if (typeof window === 'undefined' || !window || !window.localStorage) {
+      return null;
+    }
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function notifyUserUpdated({ includeManagement = false } = {}) {
   try {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new Event('clubmanager:user-updated'));
+      if (includeManagement) {
+        window.dispatchEvent(new Event('clubmanager:management-updated'));
+      }
     }
   } catch {
     // Ignore event dispatch errors in headless test environments
   }
 }
 
+function readRawStorageItem(key) {
+  try {
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return {
+        ok: false,
+        exists: false,
+        value: null,
+        code: 'STORAGE_READ_ERROR',
+      };
+    }
+    const raw = storage.getItem(key);
+    return {
+      ok: true,
+      exists: raw !== null,
+      value: raw,
+    };
+  } catch {
+    return {
+      ok: false,
+      exists: false,
+      value: null,
+      code: 'STORAGE_READ_ERROR',
+    };
+  }
+}
+
+function restoreRawStorageItem(key, previousSnapshot) {
+  if (!previousSnapshot || !previousSnapshot.ok) {
+    return { ok: false };
+  }
+  try {
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return { ok: false };
+    }
+    if (!previousSnapshot.exists || previousSnapshot.value === null) {
+      storage.removeItem(key);
+    } else {
+      storage.setItem(key, previousSnapshot.value);
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function readStorageJson(key, fallback) {
   try {
-    const raw = window.localStorage.getItem(key);
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return fallback;
+    }
+    const raw = storage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -123,9 +190,14 @@ function readStorageJson(key, fallback) {
 
 function writeStorageJson(key, value) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return { ok: false, code: 'STORAGE_WRITE_ERROR' };
+    }
+    storage.setItem(key, JSON.stringify(value));
+    return { ok: true };
   } catch {
-    // Ignorer les erreurs en environnement sans localStorage
+    return { ok: false, code: 'STORAGE_WRITE_ERROR' };
   }
 }
 
@@ -153,7 +225,7 @@ function getProfilesStore() {
 }
 
 function saveProfilesStore(store) {
-  writeStorageJson(STUDENT_PROFILES_STORAGE_KEY, store);
+  return writeStorageJson(STUDENT_PROFILES_STORAGE_KEY, store);
 }
 
 function getRegistrationsStore() {
@@ -324,11 +396,61 @@ export function getStudentProfile() {
   return buildProfileForUser(sessionUser, storedProfile);
 }
 
+function parseDirectoryMembersFromSnapshot(snapshot) {
+  if (!snapshot || !snapshot.ok || !snapshot.exists || !snapshot.value) {
+    return INITIAL_ASSOCIATION_MEMBERS.map((member) => ({ ...member }));
+  }
+  try {
+    const parsed = JSON.parse(snapshot.value);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((member) => member && typeof member === 'object')
+        .map((member) => ({ ...member }));
+    }
+  } catch {
+    // Repli sur l'annuaire initial si la valeur persistée est corrompue
+  }
+  return INITIAL_ASSOCIATION_MEMBERS.map((member) => ({ ...member }));
+}
+
+function isEmailUsedByAnotherAccount(
+  normalizedEmail,
+  currentUserId,
+  previousEmail,
+  directoryMembers
+) {
+  const hasConflictInList = (list) =>
+    list.some((record) => {
+      if (!record || typeof record !== 'object') {
+        return false;
+      }
+      const recordEmail =
+        typeof record.email === 'string'
+          ? record.email.trim().toLowerCase()
+          : '';
+      if (!recordEmail || recordEmail !== normalizedEmail) {
+        return false;
+      }
+      const recordId =
+        typeof record.id === 'string' ? record.id.trim() : '';
+      if (currentUserId && recordId) {
+        return recordId !== currentUserId;
+      }
+      return recordEmail !== previousEmail;
+    });
+
+  return (
+    hasConflictInList(directoryMembers) || hasConflictInList(MOCK_USERS)
+  );
+}
+
 /**
- * Met à jour les informations personnelles de l'étudiant connecté
+ * Met à jour les informations personnelles de l'utilisateur connecté
  * (Prénom, Nom, E-mail universitaire, Formation).
  * Le numéro étudiant est protégé en lecture seule.
- * Synchronise également `clubmanager_current_user` pour actualiser `StudentLayout`.
+ * Vérifie l'unicité de l'e-mail dans l'annuaire et MOCK_USERS, puis synchronise
+ * de manière atomique `clubmanager_management_members`, `clubmanager_current_user`
+ * et `clubmanager_student_profiles` avec rollback en cas d'échec d'écriture.
  */
 export function updateStudentProfile(formData = {}) {
   const sessionUser = getCurrentUser();
@@ -360,6 +482,82 @@ export function updateStudentProfile(formData = {}) {
     };
   }
 
+  const previousMembersSnapshot = readRawStorageItem(
+    MANAGEMENT_MEMBERS_STORAGE_KEY
+  );
+  const previousSessionSnapshot = readRawStorageItem(SESSION_STORAGE_KEY);
+  const previousProfilesSnapshot = readRawStorageItem(
+    STUDENT_PROFILES_STORAGE_KEY
+  );
+
+  if (
+    !previousMembersSnapshot.ok ||
+    !previousSessionSnapshot.ok ||
+    !previousProfilesSnapshot.ok
+  ) {
+    return {
+      ok: false,
+      code: 'STORAGE_READ_ERROR',
+      consistencyCompromised: false,
+      error:
+        'Impossible de lire les données locales actuelles. Mise à jour annulée par sécurité.',
+    };
+  }
+
+  const currentUserId =
+    typeof sessionUser.id === 'string' ? sessionUser.id.trim() : '';
+  const previousEmail =
+    typeof sessionUser.email === 'string'
+      ? sessionUser.email.trim().toLowerCase()
+      : '';
+  const normalizedEmail = cleanEmail.toLowerCase();
+
+  const directoryMembers = parseDirectoryMembersFromSnapshot(
+    previousMembersSnapshot
+  );
+
+  if (
+    isEmailUsedByAnotherAccount(
+      normalizedEmail,
+      currentUserId,
+      previousEmail,
+      directoryMembers
+    )
+  ) {
+    return {
+      ok: false,
+      field: 'email',
+      code: 'EMAIL_ALREADY_IN_USE',
+      error: 'Cette adresse e-mail est déjà utilisée par un autre compte.',
+    };
+  }
+
+  const targetMemberIndex = currentUserId
+    ? directoryMembers.findIndex(
+        (member) =>
+          typeof member.id === 'string' && member.id.trim() === currentUserId
+      )
+    : -1;
+
+  const updatedDirectoryMembers =
+    targetMemberIndex !== -1
+      ? directoryMembers.map((member, index) =>
+          index === targetMemberIndex
+            ? {
+                ...member,
+                id: member.id,
+                firstName: cleanFirstName,
+                lastName: cleanLastName,
+                email: cleanEmail,
+                role: member.role,
+                membershipStatus: member.membershipStatus,
+                membershipAccessStatus: member.membershipAccessStatus,
+                badgeLabel: member.badgeLabel,
+              }
+            : member
+        )
+      : null;
+
   const currentProfile = getStudentProfile();
   const userKey = getActiveUserKey(sessionUser);
   const profilesStore = getProfilesStore();
@@ -376,9 +574,8 @@ export function updateStudentProfile(formData = {}) {
   };
 
   profilesStore[userKey] = updatedProfile;
-  saveProfilesStore(profilesStore);
 
-  // Synchroniser la session utilisateur courante pour que StudentLayout affiche le nouveau nom
+  // Synchroniser la session utilisateur courante
   const updatedSessionUser = {
     ...sessionUser,
     firstName: cleanFirstName,
@@ -386,14 +583,95 @@ export function updateStudentProfile(formData = {}) {
     email: cleanEmail,
     studyTrack: cleanStudyTrack,
   };
-  writeStorageJson(SESSION_STORAGE_KEY, updatedSessionUser);
+
+  // Écriture atomique : annuaire -> session -> profils (avec rollback en cas d'échec)
+  let directoryWritten = false;
+  if (updatedDirectoryMembers) {
+    const membersWrite = writeStorageJson(
+      MANAGEMENT_MEMBERS_STORAGE_KEY,
+      updatedDirectoryMembers
+    );
+    if (!membersWrite.ok) {
+      return {
+        ok: false,
+        code: 'STORAGE_WRITE_ERROR',
+        consistencyCompromised: false,
+        error:
+          'Impossible de synchroniser l’annuaire dans le stockage local. Aucune modification n’a été enregistrée.',
+      };
+    }
+    directoryWritten = true;
+  }
+
+  const sessionWrite = writeStorageJson(SESSION_STORAGE_KEY, updatedSessionUser);
+  if (!sessionWrite.ok) {
+    const rollbackMembers = directoryWritten
+      ? restoreRawStorageItem(
+          MANAGEMENT_MEMBERS_STORAGE_KEY,
+          previousMembersSnapshot
+        )
+      : { ok: true };
+
+    if (!rollbackMembers.ok) {
+      return {
+        ok: false,
+        code: 'ROLLBACK_FAILED',
+        rollbackSucceeded: false,
+        consistencyCompromised: true,
+        error:
+          'Échec de la mise à jour de la session et échec de la restauration de l’annuaire. La cohérence des données locales n’est plus garantie.',
+      };
+    }
+
+    return {
+      ok: false,
+      code: 'STORAGE_WRITE_ERROR',
+      rollbackSucceeded: true,
+      error:
+        'Impossible d’enregistrer la session dans le stockage local. La modification a été annulée.',
+    };
+  }
+
+  const profilesWrite = saveProfilesStore(profilesStore);
+  if (!profilesWrite.ok) {
+    const rollbackSession = restoreRawStorageItem(
+      SESSION_STORAGE_KEY,
+      previousSessionSnapshot
+    );
+    const rollbackMembers = directoryWritten
+      ? restoreRawStorageItem(
+          MANAGEMENT_MEMBERS_STORAGE_KEY,
+          previousMembersSnapshot
+        )
+      : { ok: true };
+
+    if (!rollbackSession.ok || !rollbackMembers.ok) {
+      return {
+        ok: false,
+        code: 'ROLLBACK_FAILED',
+        rollbackSucceeded: false,
+        consistencyCompromised: true,
+        error:
+          'Échec de l’enregistrement du profil et échec de la restauration complète des données locales. La cohérence n’est plus garantie.',
+      };
+    }
+
+    return {
+      ok: false,
+      code: 'STORAGE_WRITE_ERROR',
+      rollbackSucceeded: true,
+      error:
+        'Impossible d’enregistrer le profil dans le stockage local. La modification a été annulée.',
+    };
+  }
+
   if (typeof sessionUser === 'object') {
     sessionUser.firstName = cleanFirstName;
     sessionUser.lastName = cleanLastName;
     sessionUser.email = cleanEmail;
     sessionUser.studyTrack = cleanStudyTrack;
   }
-  notifyUserUpdated();
+  notifyUserUpdated({ includeManagement: true });
 
   return {
     ok: true,
