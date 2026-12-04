@@ -309,8 +309,8 @@ function ManagementDashboardPage() {
           </p>
         </Link>
 
-        {/* Carte 4 : Solde disponible (2:59250) — cliquable pour la Présidente, indicateur lecture seule pour la Secrétaire */}
-        {isPresident ? (
+        {/* Carte 4 : Solde disponible (2:59250) — affichée uniquement pour la Présidente */}
+        {isPresident && overview.kpis.treasuryBalanceText !== null && (
           <Link
             to={treasuryPath}
             className="management-kpi-card management-kpi-card--link"
@@ -334,26 +334,6 @@ function ManagementDashboardPage() {
               {overview.kpis.treasuryNoteText}
             </p>
           </Link>
-        ) : (
-          <div className="management-kpi-card" data-node-id="2:59250">
-            <div className="management-kpi-card__header" data-node-id="2:59251">
-              <p className="management-kpi-card__label" data-node-id="2:59252">
-                Solde disponible
-              </p>
-              <span
-                className="management-kpi-card__icon"
-                data-node-id="2:63291"
-              >
-                <KpiWalletIcon />
-              </span>
-            </div>
-            <p className="management-kpi-card__value" data-node-id="2:59254">
-              {overview.kpis.treasuryBalanceText}
-            </p>
-            <p className="management-kpi-card__note" data-node-id="2:59255">
-              {overview.kpis.treasuryNoteText}
-            </p>
-          </div>
         )}
       </section>
 

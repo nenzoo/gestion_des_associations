@@ -20,29 +20,7 @@ import ManagementRequestsPage from '../pages/president/ManagementRequestsPage';
 import ManagementMembersPage from '../pages/president/ManagementMembersPage';
 import ManagementEventsPage from '../pages/president/ManagementEventsPage';
 import ManagementAnnouncementsPage from '../pages/president/ManagementAnnouncementsPage';
-
-function ManagementRoutePlaceholder({ eyebrow, title, subtitle, mode }) {
-  return (
-    <div data-treasury-mode={mode || undefined}>
-      <div className="student-page-header">
-        <p className="student-page-header__eyebrow">{eyebrow}</p>
-        <div className="student-page-header__row">
-          <div className="student-page-header__intro">
-            <h1 className="student-page-header__title">{title}</h1>
-            <p className="student-page-header__subtitle">{subtitle}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="student-placeholder-card">
-        <h2 className="student-placeholder-card__title">{title}</h2>
-        <p className="student-placeholder-card__text">
-          Vue de l’espace gestion prête à être implémentée dans la tâche dédiée.
-        </p>
-      </div>
-    </div>
-  );
-}
+import TreasuryPage from '../pages/treasurer/TreasuryPage';
 
 function renderManagementChildRoutes({ includeTreasury = false }) {
   return (
@@ -58,12 +36,7 @@ function renderManagementChildRoutes({ includeTreasury = false }) {
           path="tresorerie"
           element={
             <ProtectedTreasuryRoute mode="readonly">
-              <ManagementRoutePlaceholder
-                eyebrow="PRÉSIDENCE · CONSULTATION"
-                title="Trésorerie de l’association"
-                subtitle="Consultation en lecture seule du solde et des transactions (Jour 4)."
-                mode="readonly"
-              />
+              <TreasuryPage />
             </ProtectedTreasuryRoute>
           }
         />
@@ -150,17 +123,7 @@ function AppRoutes() {
         }
       >
         <Route index element={<Navigate to="tresorerie" replace />} />
-        <Route
-          path="tresorerie"
-          element={
-            <ManagementRoutePlaceholder
-              eyebrow="ESPACE TRÉSORERIE · MODE ÉDITION"
-              title="Les comptes, en toute clarté."
-              subtitle="Gestion complète des transactions financières (interface complète en sous-tâche 4.2.2)."
-              mode="edit"
-            />
-          }
-        />
+        <Route path="tresorerie" element={<TreasuryPage />} />
         <Route
           path="profil"
           element={<StudentProfilePage securityPath="/tresorier/securite" />}
