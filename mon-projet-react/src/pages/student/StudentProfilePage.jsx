@@ -18,9 +18,7 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
     initialProfile?.studyTrack || ''
   );
   const [errorMessage, setErrorMessage] = useState('');
-  const [feedbackMessage, setFeedbackMessage] = useState(
-    'Tes informations ont été mises à jour.'
-  );
+  const [feedbackMessage, setFeedbackMessage] = useState('');
 
   if (!profile) {
     return null;

@@ -32,13 +32,29 @@ function MembershipRequestPage() {
     event.preventDefault();
     setErrorMessage('');
 
+    const cleanEmail = formData.email.trim();
+    const cleanStudentNumber = formData.studentNumber.trim();
+
     if (
       !formData.lastName.trim() ||
       !formData.firstName.trim() ||
-      !formData.email.trim() ||
-      !formData.studentNumber.trim()
+      !cleanEmail ||
+      !cleanStudentNumber
     ) {
       setErrorMessage('Merci de renseigner tous les champs obligatoires (*).');
+      return;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(cleanEmail)) {
+      setErrorMessage('Merci de saisir une adresse e-mail valide.');
+      return;
+    }
+
+    if (!/^\d{8}$/.test(cleanStudentNumber)) {
+      setErrorMessage(
+        'Le numéro étudiant doit contenir exactement 8 chiffres.'
+      );
       return;
     }
 

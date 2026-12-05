@@ -1,5 +1,8 @@
 import { MEMBERSHIP_STATUS, MOCK_USERS } from '../data/authMockData.js';
-import { INITIAL_ASSOCIATION_MEMBERS } from '../data/managementMockData.js';
+import {
+  INITIAL_ASSOCIATION_MEMBERS,
+  PROJECT_REFERENCE_DATE_ISO,
+} from '../data/managementMockData.js';
 import {
   EVENT_CATEGORIES,
   PUBLIC_ANNOUNCEMENTS,
@@ -100,7 +103,7 @@ function getExpectedPasswordDigestForUser(userKey) {
     return store[userKey];
   }
   return computePasswordDigest(
-    STUDENT_SECURITY_CONFIG.expectedDemoPassword || '••••••••••••'
+    STUDENT_SECURITY_CONFIG.expectedDemoPassword || 'AgoraLyon2026'
   );
 }
 
@@ -284,10 +287,18 @@ function clampEventSeats(eventId, rawValue, fallbackSeats) {
   return Math.max(0, Math.min(maxSeats, Math.trunc(parsed)));
 }
 
+const PROJECT_REFERENCE_NOW_MS = new Date(
+  PROJECT_REFERENCE_DATE_ISO
+).getTime();
+
 /**
- * Vérifie si l'annulation est fermée (moins de 24 h avant le début de l'événement).
+ * Vérifie si l'annulation est fermée (24 h ou moins avant le début de l'événement).
+ * Utilise `PROJECT_REFERENCE_DATE_ISO` comme horloge de référence pour les données mockées.
  */
-function isEventCancellationClosed(eventId, referenceNowMs = Date.now()) {
+function isEventCancellationClosed(
+  eventId,
+  referenceNowMs = PROJECT_REFERENCE_NOW_MS
+) {
   const dynamicEvent = getActivePublishedEventsSource().find(
     (evt) => evt.id === eventId
   );
@@ -300,7 +311,7 @@ function isEventCancellationClosed(eventId, referenceNowMs = Date.now()) {
     return false;
   }
   const deadlineMs = CANCELLATION_DEADLINE_HOURS * 60 * 60 * 1000;
-  return startMs - referenceNowMs < deadlineMs;
+  return startMs - referenceNowMs <= deadlineMs;
 }
 
 function getEventSeatsStore() {
@@ -1028,7 +1039,7 @@ export function cancelEventRegistration(eventId, options = {}) {
   const referenceNowMs =
     typeof options.referenceNowMs === 'number'
       ? options.referenceNowMs
-      : Date.now();
+      : PROJECT_REFERENCE_NOW_MS;
   if (isEventCancellationClosed(eventId, referenceNowMs)) {
     return {
       ok: false,

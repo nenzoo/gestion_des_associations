@@ -59,7 +59,7 @@ export const DEFAULT_STUDENT_PROFILE_TEMPLATE = {
 };
 
 export const STUDENT_SECURITY_CONFIG = {
-  expectedDemoPassword: '••••••••••••',
+  expectedDemoPassword: 'AgoraLyon2026',
   minPasswordLength: 12,
   passwordRequirementHint:
     '12 caractères minimum, une majuscule et un chiffre.',

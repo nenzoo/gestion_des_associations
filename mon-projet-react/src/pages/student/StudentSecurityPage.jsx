@@ -11,28 +11,16 @@ import './StudentPages.css';
 function StudentSecurityPage() {
   const securityConfig = getStudentSecurityConfig();
 
-  const [currentPassword, setCurrentPassword] = useState(
-    securityConfig.hasCustomPassword
-      ? ''
-      : securityConfig.expectedDemoPassword || '••••••••••••'
-  );
-  const [newPassword, setNewPassword] = useState(
-    securityConfig.hasCustomPassword ? '' : '••••••••••••'
-  );
-  const [confirmPassword, setConfirmPassword] = useState(
-    securityConfig.hasCustomPassword ? '' : '•••••••••'
-  );
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const [errorField, setErrorField] = useState(
-    securityConfig.hasCustomPassword ? '' : 'confirmPassword'
-  );
-  const [errorMessage, setErrorMessage] = useState(
-    securityConfig.hasCustomPassword ? '' : securityConfig.mismatchErrorText
-  );
+  const [errorField, setErrorField] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
   const handleSubmit = (event) => {

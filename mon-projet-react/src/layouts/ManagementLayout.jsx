@@ -287,8 +287,12 @@ function buildSidebarItems(basePath, role, pendingCount) {
 
   // La Présidente dispose en plus du lien "Trésorerie" (Lecture seule) dans la Sidebar (2:59194 & 2:60073)
   if (role === ROLES.PRESIDENT) {
+    const treasuryPath =
+      basePath === '/presidente'
+        ? '/presidente/tresorerie'
+        : '/president/tresorerie';
     items.push({
-      to: `${basePath}/tresorerie`,
+      to: treasuryPath,
       label: 'Trésorerie',
       mobileLabel: 'Trésorerie',
       breadcrumb: 'Agora / Trésorerie',

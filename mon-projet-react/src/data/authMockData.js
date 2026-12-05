@@ -36,7 +36,7 @@ export const INITIAL_MEMBERSHIP_FORM = {
 
 export const INITIAL_LOGIN_FORM = {
   email: 'manon.laurent@univ-lyon2.fr',
-  password: '••••••••••••',
+  password: 'AgoraLyon2026',
   rememberMe: true,
 };
 

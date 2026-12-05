@@ -220,6 +220,25 @@ export function submitMembershipRequest(
     };
   }
 
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailPattern.test(cleanEmail)) {
+    return {
+      ok: false,
+      code: 'INVALID_EMAIL',
+      field: 'email',
+      error: 'Merci de saisir une adresse e-mail valide.',
+    };
+  }
+
+  if (!/^\d{8}$/.test(cleanStudentNumber)) {
+    return {
+      ok: false,
+      code: 'INVALID_STUDENT_NUMBER',
+      field: 'studentNumber',
+      error: 'Le numéro étudiant doit contenir exactement 8 chiffres.',
+    };
+  }
+
   const members = readPersistedMembersList();
   const requests = readPersistedRequestsList();
   const decisions = readPersistedDecisionsList();

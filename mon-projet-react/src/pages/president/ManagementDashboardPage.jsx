@@ -157,7 +157,9 @@ function ManagementDashboardPage() {
   const eventsPath = `${basePath}/evenements`;
   const requestsPath = `${basePath}/demandes`;
   const membersPath = `${basePath}/membres`;
-  const treasuryPath = `${basePath}/tresorerie`;
+  const treasuryPath = location.pathname.startsWith('/presidente')
+    ? '/presidente/tresorerie'
+    : '/president/tresorerie';
 
   return (
     <>
