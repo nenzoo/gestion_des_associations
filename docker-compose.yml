@@ -1,0 +1,65 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: clubmanager-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER is required}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+    volumes:
+      - clubmanager_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - clubmanager_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: clubmanager-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/var/www/html
+      - clubmanager_backend_vendor:/var/www/html/vendor
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - clubmanager_net
+
+  frontend:
+    build:
+      context: ./mon-projet-react
+      dockerfile: Dockerfile
+    container_name: clubmanager-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./mon-projet-react:/app
+      - clubmanager_frontend_node_modules:/app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - clubmanager_net
+
+volumes:
+  clubmanager_mysql_data:
+  clubmanager_backend_vendor:
+  clubmanager_frontend_node_modules:
+
+networks:
+  clubmanager_net:
+    driver: bridge
