@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
-import { MEMBER_BADGE_STATUS } from '../../data/managementMockData';
 import {
-  getAssociationMembersView,
-  revokeAssociationMember,
-  exportAssociationMembersCsv,
-} from '../../services/managementService';
+  DASHBOARD_REFERENCE_METRICS,
+  MEMBER_BADGE_STATUS,
+} from '../../data/managementMockData';
+import {
+  fetchAssociationMembers,
+  revokeAssociationMemberApi,
+  reactivateAssociationMemberApi,
+  buildMembersCsv,
+} from '../../services/membershipApiService';
 import downloadIcon from '../../assets/icons/download.svg';
 import './ManagementPages.css';
 
@@ -109,33 +113,59 @@ function formatMembersPaginationInfo({
 function ManagementMembersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [, setVersion] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [view, setView] = useState({
+    members: [],
+    activeCount: 0,
+    revokedCount: 0,
+    totalDirectoryCount: 0,
+    academicYearLabel: DASHBOARD_REFERENCE_METRICS.academicYearLabel,
+  });
 
   // État du dialogue de révocation (Figma 2:62015)
   const [revokeModalMember, setRevokeModalMember] = useState(null);
   const [revocationReason, setRevocationReason] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
   useEffect(() => {
-    const handleSync = () => {
-      setVersion((v) => v + 1);
-    };
-    window.addEventListener('clubmanager:management-updated', handleSync);
-    window.addEventListener('clubmanager:user-updated', handleSync);
-    return () => {
-      window.removeEventListener('clubmanager:management-updated', handleSync);
-      window.removeEventListener('clubmanager:user-updated', handleSync);
-    };
-  }, []);
+    let active = true;
 
-  const view = getAssociationMembersView({
-    search: searchQuery,
-    statusFilter,
-  });
+    fetchAssociationMembers({
+      search: searchQuery,
+      statusFilter,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (!result.ok) {
+        setLoadError(
+          result.error || 'Impossible de charger l’annuaire des membres.'
+        );
+        setIsLoading(false);
+        return;
+      }
+      setLoadError('');
+      setView({
+        members: result.members,
+        activeCount: result.activeCount,
+        revokedCount: result.revokedCount,
+        totalDirectoryCount: result.totalDirectoryCount,
+        academicYearLabel: DASHBOARD_REFERENCE_METRICS.academicYearLabel,
+      });
+      setIsLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [searchQuery, statusFilter, reloadKey]);
 
   const handleExportCsv = () => {
-    const csvContent = exportAssociationMembersCsv();
+    const csvContent = buildMembersCsv(view.members);
     if (!csvContent) {
       return;
     }
@@ -169,15 +199,19 @@ function ManagementMembersPage() {
     setModalError('');
   };
 
-  const handleConfirmRevoke = (event) => {
+  const handleConfirmRevoke = async (event) => {
     event.preventDefault();
-    if (!revokeModalMember) {
+    if (!revokeModalMember || isSubmitting) {
       return;
     }
-    const result = revokeAssociationMember(
-      revokeModalMember.id,
+    setIsSubmitting(true);
+    setModalError('');
+    const result = await revokeAssociationMemberApi(
+      revokeModalMember.apiId ?? revokeModalMember.id,
       revocationReason
     );
+    setIsSubmitting(false);
+
     if (!result.ok) {
       setModalError(
         result.error || 'Le motif de la révocation est obligatoire.'
@@ -188,7 +222,27 @@ function ManagementMembersPage() {
     setRevokeModalMember(null);
     setRevocationReason('');
     setModalError('');
-    setVersion((v) => v + 1);
+    window.dispatchEvent(new Event('clubmanager:management-updated'));
+    setReloadKey((k) => k + 1);
+  };
+
+  const handleReactivateMember = async (member) => {
+    if (isSubmitting) {
+      return;
+    }
+    setIsSubmitting(true);
+    setLoadError('');
+    const result = await reactivateAssociationMemberApi(
+      member.apiId ?? member.id
+    );
+    setIsSubmitting(false);
+    if (!result.ok) {
+      setLoadError(result.error || 'Impossible de réactiver ce membre.');
+      return;
+    }
+    setFeedbackMessage(result.message);
+    window.dispatchEvent(new Event('clubmanager:management-updated'));
+    setReloadKey((k) => k + 1);
   };
 
   return (
@@ -232,7 +286,13 @@ function ManagementMembersPage() {
         </div>
       </div>
 
-      {/* Message de retour après révocation ou export CSV */}
+      {/* Message de retour après révocation, réactivation ou export CSV */}
+      {loadError && (
+        <div className="management-feedback-banner" role="alert">
+          <span>{loadError}</span>
+        </div>
+      )}
+
       {feedbackMessage && (
         <div className="management-feedback-banner" role="status">
           <span>{feedbackMessage}</span>
@@ -301,7 +361,11 @@ function ManagementMembersPage() {
           </p>
         </div>
 
-        {view.members.length === 0 ? (
+        {isLoading ? (
+          <div className="management-table__empty">
+            Chargement de l’annuaire des membres…
+          </div>
+        ) : view.members.length === 0 ? (
           <div className="management-table__empty">
             Aucun membre ne correspond aux critères sélectionnés.
           </div>
@@ -372,12 +436,23 @@ function ManagementMembersPage() {
                       Compte du bureau
                     </p>
                   ) : isRevoked ? (
-                    <p
-                      className="management-table__muted"
-                      data-node-id="2:60175"
-                    >
-                      {member.revokedAtLabel || member.actionNote || 'Révoquée'}
-                    </p>
+                    <div className="management-row-actions">
+                      <p
+                        className="management-table__muted"
+                        data-node-id="2:60175"
+                        title={member.revocationReason || ''}
+                      >
+                        {member.revokedAtLabel || 'Révoquée'}
+                      </p>
+                      <button
+                        type="button"
+                        className="management-action-btn management-action-btn--accept"
+                        onClick={() => handleReactivateMember(member)}
+                        disabled={isSubmitting}
+                      >
+                        <span>Réactiver</span>
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -397,7 +472,11 @@ function ManagementMembersPage() {
 
       {/* 3B. Cartes de l'annuaire — Vue Mobile (2:60219) */}
       <div className="management-mobile-list" data-node-id="2:60219">
-        {view.members.length === 0 ? (
+        {isLoading ? (
+          <div className="management-table__empty">
+            Chargement de l’annuaire des membres…
+          </div>
+        ) : view.members.length === 0 ? (
           <div className="management-mobile-card">
             <p className="management-table__secondary-text">
               Aucun membre ne correspond aux critères sélectionnés.
@@ -454,9 +533,23 @@ function ManagementMembersPage() {
                     Compte du bureau
                   </p>
                 ) : isRevoked ? (
-                  <p className="management-table__muted" data-node-id="2:60263">
-                    {member.revokedAtLabel || member.actionNote || 'Révoquée'}
-                  </p>
+                  <div className="management-row-actions">
+                    <p
+                      className="management-table__muted"
+                      data-node-id="2:60263"
+                      title={member.revocationReason || ''}
+                    >
+                      {member.revokedAtLabel || 'Révoquée'}
+                    </p>
+                    <button
+                      type="button"
+                      className="management-action-btn management-action-btn--accept"
+                      onClick={() => handleReactivateMember(member)}
+                      disabled={isSubmitting}
+                    >
+                      <span>Réactiver</span>
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"

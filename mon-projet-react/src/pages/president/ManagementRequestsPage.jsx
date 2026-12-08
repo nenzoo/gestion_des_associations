@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { MEMBERSHIP_STATUS } from '../../data/authMockData';
 import {
-  getMembershipRequestsView,
-  acceptMembershipRequest,
-  refuseMembershipRequest,
-} from '../../services/managementService';
+  fetchMembershipRequests,
+  acceptMembershipRequestApi,
+  refuseMembershipRequestApi,
+} from '../../services/membershipApiService';
 import './ManagementPages.css';
 
 function InfoCircleIcon() {
@@ -146,32 +146,54 @@ function ManagementRequestsPage() {
   const [activeTab, setActiveTab] = useState(MEMBERSHIP_STATUS.EN_ATTENTE);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('oldest');
-  const [, setVersion] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [view, setView] = useState({
+    items: [],
+    recentDecisions: [],
+    counts: { pending: 0, accepted: 0, refused: 0 },
+  });
 
   // État des dialogues de décision (2:61977 Accepter / 2:61994 Refuser)
   const [acceptModalRequest, setAcceptModalRequest] = useState(null);
   const [refuseModalRequest, setRefuseModalRequest] = useState(null);
   const [refusalReason, setRefusalReason] = useState('');
+  const [isSubmittingModal, setIsSubmittingModal] = useState(false);
   const [modalError, setModalError] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
   useEffect(() => {
-    const handleSync = () => {
-      setVersion((v) => v + 1);
-    };
-    window.addEventListener('clubmanager:management-updated', handleSync);
-    window.addEventListener('clubmanager:user-updated', handleSync);
-    return () => {
-      window.removeEventListener('clubmanager:management-updated', handleSync);
-      window.removeEventListener('clubmanager:user-updated', handleSync);
-    };
-  }, []);
+    let active = true;
 
-  const view = getMembershipRequestsView({
-    tab: activeTab,
-    search: searchQuery,
-    sortOrder,
-  });
+    fetchMembershipRequests({
+      tab: activeTab,
+      search: searchQuery,
+      sortOrder,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (!result.ok) {
+        setLoadError(
+          result.error || 'Impossible de charger les demandes d’adhésion.'
+        );
+        setIsLoading(false);
+        return;
+      }
+      setLoadError('');
+      setView({
+        items: result.items,
+        recentDecisions: result.recentDecisions,
+        counts: result.counts,
+      });
+      setIsLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab, searchQuery, sortOrder, reloadKey]);
 
   const handleToggleSortOrder = () => {
     setSortOrder((prev) => (prev === 'oldest' ? 'newest' : 'oldest'));
@@ -187,11 +209,15 @@ function ManagementRequestsPage() {
     setModalError('');
   };
 
-  const handleConfirmAccept = () => {
-    if (!acceptModalRequest) {
+  const handleConfirmAccept = async () => {
+    if (!acceptModalRequest || isSubmittingModal) {
       return;
     }
-    const result = acceptMembershipRequest(acceptModalRequest.id);
+    setIsSubmittingModal(true);
+    setModalError('');
+    const result = await acceptMembershipRequestApi(acceptModalRequest.id);
+    setIsSubmittingModal(false);
+
     if (!result.ok) {
       setModalError(result.error || 'Impossible de valider cette demande.');
       return;
@@ -199,7 +225,8 @@ function ManagementRequestsPage() {
     setFeedbackMessage(result.message);
     setAcceptModalRequest(null);
     setModalError('');
-    setVersion((v) => v + 1);
+    window.dispatchEvent(new Event('clubmanager:management-updated'));
+    setReloadKey((k) => k + 1);
   };
 
   const handleOpenRefuseModal = (request) => {
@@ -214,12 +241,19 @@ function ManagementRequestsPage() {
     setModalError('');
   };
 
-  const handleConfirmRefuse = (event) => {
+  const handleConfirmRefuse = async (event) => {
     event.preventDefault();
-    if (!refuseModalRequest) {
+    if (!refuseModalRequest || isSubmittingModal) {
       return;
     }
-    const result = refuseMembershipRequest(refuseModalRequest.id, refusalReason);
+    setIsSubmittingModal(true);
+    setModalError('');
+    const result = await refuseMembershipRequestApi(
+      refuseModalRequest.id,
+      refusalReason
+    );
+    setIsSubmittingModal(false);
+
     if (!result.ok) {
       setModalError(result.error || 'Le motif du refus est obligatoire.');
       return;
@@ -228,7 +262,8 @@ function ManagementRequestsPage() {
     setRefuseModalRequest(null);
     setRefusalReason('');
     setModalError('');
-    setVersion((v) => v + 1);
+    window.dispatchEvent(new Event('clubmanager:management-updated'));
+    setReloadKey((k) => k + 1);
   };
 
   return (
@@ -327,7 +362,13 @@ function ManagementRequestsPage() {
         </p>
       </div>
 
-      {/* Message de confirmation après décision */}
+      {/* Message de confirmation ou d'erreur */}
+      {loadError && (
+        <div className="management-feedback-banner" role="alert">
+          <span>{loadError}</span>
+        </div>
+      )}
+
       {feedbackMessage && (
         <div className="management-feedback-banner" role="status">
           <span>{feedbackMessage}</span>
@@ -395,7 +436,11 @@ function ManagementRequestsPage() {
           </p>
         </div>
 
-        {view.items.length === 0 ? (
+        {isLoading ? (
+          <div className="management-table__empty">
+            Chargement des demandes d’adhésion…
+          </div>
+        ) : view.items.length === 0 ? (
           <div className="management-table__empty">
             Aucune demande ne correspond à votre recherche dans cet onglet.
           </div>
@@ -499,7 +544,11 @@ function ManagementRequestsPage() {
 
       {/* 5B. Liste de cartes — Vue Mobile (2:59972) */}
       <div className="management-mobile-list" data-node-id="2:59972">
-        {view.items.length === 0 ? (
+        {isLoading ? (
+          <div className="management-table__empty">
+            Chargement des demandes d’adhésion…
+          </div>
+        ) : view.items.length === 0 ? (
           <div className="management-mobile-card">
             <p className="management-table__secondary-text">
               Aucune demande ne correspond à votre recherche dans cet onglet.

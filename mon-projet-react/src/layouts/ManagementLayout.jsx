@@ -7,7 +7,8 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { ROLES } from '../data/authMockData';
-import { getCurrentUser, logout } from '../services/authService';
+import { useAuth } from '../context/AuthContext';
+import { fetchMembershipRequests } from '../services/membershipApiService';
 import sparklesIcon from '../assets/icons/sparkles.svg';
 import sunIcon from '../assets/icons/sun.svg';
 import moonIcon from '../assets/icons/moon.svg';
@@ -17,8 +18,6 @@ import closeIcon from '../assets/icons/close.svg';
 import './ManagementLayout.css';
 
 const THEME_STORAGE_KEY = 'clubmanager_theme';
-const MANAGEMENT_REQUESTS_STORAGE_KEY = 'clubmanager_management_requests';
-const DEFAULT_PENDING_REQUESTS_COUNT = 3;
 
 function LayoutDashboardNavIcon() {
   return (
@@ -202,22 +201,6 @@ function getInitialTheme() {
     : 'light';
 }
 
-function readPendingRequestsCount() {
-  try {
-    const raw = window.localStorage.getItem(MANAGEMENT_REQUESTS_STORAGE_KEY);
-    if (!raw) {
-      return DEFAULT_PENDING_REQUESTS_COUNT;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((req) => req.status === 'EN_ATTENTE').length;
-    }
-  } catch {
-    // Ignore storage parse errors
-  }
-  return DEFAULT_PENDING_REQUESTS_COUNT;
-}
-
 function buildSidebarItems(basePath, role, pendingCount) {
   // Le Trésorier dispose d'une navigation dédiée à 2 liens sur Bureau (2:60785)
   // et 3 destinations sur Mobile (Trésorerie, Profil, Menu — 2:61151)
@@ -307,23 +290,44 @@ function buildSidebarItems(basePath, role, pendingCount) {
 function ManagementLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [pendingCount, setPendingCount] = useState(0);
   const [, setVersion] = useState(0);
-  const user = getCurrentUser();
 
   const [theme, setTheme] = useState(getInitialTheme);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const roleLabel = user?.role || ROLES.PRESIDENT;
+
   useEffect(() => {
+    let active = true;
+    const loadPendingCount = async () => {
+      if (!user || roleLabel === ROLES.TREASURER) {
+        if (active) {
+          setPendingCount(0);
+        }
+        return;
+      }
+      const res = await fetchMembershipRequests({ tab: 'EN_ATTENTE' });
+      if (active && res.ok) {
+        setPendingCount(res.counts.pending);
+      }
+    };
+
+    loadPendingCount();
+
     const handleSync = () => {
       setVersion((v) => v + 1);
+      loadPendingCount();
     };
     window.addEventListener('clubmanager:user-updated', handleSync);
     window.addEventListener('clubmanager:management-updated', handleSync);
     return () => {
+      active = false;
       window.removeEventListener('clubmanager:user-updated', handleSync);
       window.removeEventListener('clubmanager:management-updated', handleSync);
     };
-  }, []);
+  }, [user, roleLabel]);
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -338,7 +342,6 @@ function ManagementLayout() {
     }
   }, [theme]);
 
-  const roleLabel = user?.role || ROLES.PRESIDENT;
   const fullName = user
     ? `${user.firstName} ${user.lastName}`
     : roleLabel === ROLES.TREASURER
@@ -355,8 +358,6 @@ function ManagementLayout() {
     ? '/presidente'
     : '/president';
 
-  const pendingCount =
-    roleLabel === ROLES.TREASURER ? 0 : readPendingRequestsCount();
   const sidebarItems = buildSidebarItems(basePath, roleLabel, pendingCount);
 
   const activeItem =
@@ -368,9 +369,9 @@ function ManagementLayout() {
       ? 'Agora / Sécurité'
       : activeItem.breadcrumb;
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
-    logout();
+    await logout();
     navigate('/connexion', { replace: true });
   };
 

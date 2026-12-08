@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ROLES } from '../../data/authMockData';
-import { getCurrentUser } from '../../services/authService';
+import { useAuth } from '../../context/AuthContext';
 import { getManagementDashboardOverview } from '../../services/managementService';
 import plusIcon from '../../assets/icons/plus.svg';
 import './ManagementPages.css';
@@ -129,7 +129,7 @@ function formatProcessRequestsButtonLabel(pendingCount) {
 
 function ManagementDashboardPage() {
   const location = useLocation();
-  const user = getCurrentUser();
+  const { user } = useAuth();
   const [, setVersion] = useState(0);
 
   useEffect(() => {

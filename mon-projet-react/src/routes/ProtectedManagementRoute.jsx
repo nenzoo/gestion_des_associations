@@ -1,21 +1,20 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { MEMBERSHIP_STATUS, ROLES } from '../data/authMockData';
-import { getCurrentUser } from '../services/authService';
+import { useAuth } from '../context/AuthContext';
 
 /**
  * Garde de route pour l'espace gestion Présidence & Secrétariat.
- * - Non connecté -> redirection vers /connexion
- * - Connecté avec un statut non ACCEPTEE -> redirection vers /adhesion/envoyee
- * - Connecté en tant qu'étudiant simple (Membre) -> redirection vers /etudiant/profil
- * - Connecté avec un rôle non autorisé pour la route (ex: Secrétaire sur /presidente/tresorerie)
- *   -> redirection vers la vue d'ensemble de son rôle
  */
 function ProtectedManagementRoute({
   children,
   allowedRoles = [ROLES.PRESIDENT, ROLES.SECRETARY],
 }) {
   const location = useLocation();
-  const user = getCurrentUser();
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
 
   if (!user) {
     return <Navigate to="/connexion" state={{ from: location }} replace />;
@@ -32,6 +31,8 @@ function ProtectedManagementRoute({
         state={{
           from: location,
           email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
           status:
             user.membershipAccessStatus === 'REVOQUEE'
               ? 'REVOQUEE'

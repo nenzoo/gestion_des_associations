@@ -1,64 +1,67 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { ROLES } from '../data/authMockData';
-import { getCurrentUser } from '../services/authService';
-import { requireTreasuryReadAccess } from '../services/treasuryService';
+import { MEMBERSHIP_STATUS, ROLES } from '../data/authMockData';
+import { useAuth } from '../context/AuthContext';
 
 /**
- * Garde de route pour l'espace Trésorerie :
- * - Délègue le contrôle d'accès, la cohérence session/annuaire et la révocation
- *   à `requireTreasuryReadAccess()` de `treasuryService.js`.
- * - mode="edit" (/tresorier/*) : réservé au Trésorier ; redirige la Présidente vers /president/tresorerie.
- * - mode="readonly" (/president/tresorerie, /presidente/tresorerie) : réservé à la Présidente ;
- *   redirige le Trésorier vers /tresorier/tresorerie.
+ * Garde de route pour l'espace Trésorerie (session validée côté serveur via Sanctum).
+ * - mode="edit" (/tresorier/*) : réservé au Trésorier actif.
+ * - mode="readonly" (/president/tresorerie, /presidente/tresorerie) : réservé à la Présidente active.
  */
 function ProtectedTreasuryRoute({ children, mode = 'edit' }) {
   const location = useLocation();
-  const access = requireTreasuryReadAccess();
+  const { user, isLoading } = useAuth();
 
-  if (!access.ok) {
-    if (
-      access.code === 'UNAUTHENTICATED' ||
-      access.code === 'SESSION_DIRECTORY_MISMATCH'
-    ) {
-      return <Navigate to="/connexion" state={{ from: location }} replace />;
-    }
+  if (isLoading) {
+    return null;
+  }
 
-    const user = getCurrentUser();
+  if (!user) {
+    return <Navigate to="/connexion" state={{ from: location }} replace />;
+  }
 
-    if (access.code === 'INACTIVE_OR_REVOKED_MEMBER') {
-      return (
-        <Navigate
-          to="/adhesion/envoyee"
-          state={{
-            from: location,
-            email: user?.email,
-            status:
-              user?.membershipAccessStatus === 'REVOQUEE'
-                ? 'REVOQUEE'
-                : user?.membershipStatus,
-          }}
-          replace
-        />
-      );
-    }
+  if (
+    user.role !== ROLES.ADMIN &&
+    (user.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
+      user.membershipAccessStatus === 'REVOQUEE')
+  ) {
+    return (
+      <Navigate
+        to="/adhesion/envoyee"
+        state={{
+          from: location,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          status:
+            user.membershipAccessStatus === 'REVOQUEE'
+              ? 'REVOQUEE'
+              : user.membershipStatus,
+        }}
+        replace
+      />
+    );
+  }
 
-    // FORBIDDEN_ROLE : redirection vers la route autorisée correspondant au rôle
-    if (user?.role === ROLES.SECRETARY) {
+  const isTreasurer =
+    user.roleCode === 'TRESORIER' || user.role === ROLES.TREASURER;
+  const isPresident =
+    user.roleCode === 'PRESIDENT' || user.role === ROLES.PRESIDENT;
+
+  if (!isTreasurer && !isPresident) {
+    if (user.role === ROLES.SECRETARY) {
       return <Navigate to="/secretaire/dashboard" replace />;
     }
-    if (user?.role === ROLES.STUDENT) {
+    if (user.role === ROLES.STUDENT) {
       return <Navigate to="/etudiant/profil" replace />;
     }
     return <Navigate to="/" replace />;
   }
 
-  // Présidente (lecture seule) tentant d'accéder à la route d'édition du Trésorier
-  if (mode === 'edit' && !access.canEdit) {
+  if (mode === 'edit' && !isTreasurer) {
     return <Navigate to="/president/tresorerie" replace />;
   }
 
-  // Trésorier (édition) tentant d'accéder à la route présidentielle lecture seule
-  if (mode === 'readonly' && access.canEdit) {
+  if (mode === 'readonly' && isTreasurer) {
     return <Navigate to="/tresorier/tresorerie" replace />;
   }
 

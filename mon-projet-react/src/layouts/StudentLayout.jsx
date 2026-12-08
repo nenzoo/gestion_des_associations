@@ -6,7 +6,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
-import { getCurrentUser, logout } from '../services/authService';
+import { useAuth } from '../context/AuthContext';
 import sparklesIcon from '../assets/icons/sparkles.svg';
 import sunIcon from '../assets/icons/sun.svg';
 import moonIcon from '../assets/icons/moon.svg';
@@ -153,8 +153,8 @@ function getInitialTheme() {
 function StudentLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [, setUserVersion] = useState(0);
-  const user = getCurrentUser();
 
   const [theme, setTheme] = useState(getInitialTheme);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -191,9 +191,9 @@ function StudentLayout() {
     SIDEBAR_ITEMS.find((item) => location.pathname.startsWith(item.to)) ||
     SIDEBAR_ITEMS[0];
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
-    logout();
+    await logout();
     navigate('/connexion', { replace: true });
   };
 

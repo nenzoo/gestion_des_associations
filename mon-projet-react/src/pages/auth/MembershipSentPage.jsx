@@ -9,8 +9,14 @@ import infoIcon from '../../assets/icons/info.svg';
 function MembershipSentPage() {
   const location = useLocation();
   const request = getLatestMembershipRequest({
+    request: location.state?.request,
     requestId: location.state?.requestId,
     email: location.state?.email,
+    status: location.state?.status,
+    firstName: location.state?.firstName,
+    lastName: location.state?.lastName,
+    studentNumber: location.state?.studentNumber,
+    reason: location.state?.reason,
   });
 
   if (!request) {

@@ -15,6 +15,7 @@ function MembershipRequestPage() {
   const initialForm = getInitialMembershipForm();
 
   const [formData, setFormData] = useState(initialForm);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleChange = (field) => (event) => {
@@ -28,7 +29,7 @@ function MembershipRequestPage() {
     }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setErrorMessage('');
 
@@ -65,7 +66,10 @@ function MembershipRequestPage() {
       return;
     }
 
-    const result = submitMembershipRequest(formData);
+    setIsSubmitting(true);
+    const result = await submitMembershipRequest(formData);
+    setIsSubmitting(false);
+
     if (!result.ok) {
       setErrorMessage(
         result.error || 'Impossible d’enregistrer ta demande d’adhésion.'
@@ -75,6 +79,7 @@ function MembershipRequestPage() {
 
     navigate('/adhesion/envoyee', {
       state: {
+        request: result.request,
         requestId: result.request.id,
         email: result.request.email,
         status: result.request.status,
@@ -218,9 +223,15 @@ function MembershipRequestPage() {
         )}
 
         {/* Bouton · Envoyer ma demande (2:58257 & 2:58304) */}
-        <button type="submit" className="auth-primary-btn">
+        <button
+          type="submit"
+          className="auth-primary-btn"
+          disabled={isSubmitting}
+        >
           <img src={arrowRightIcon} alt="" className="auth-primary-btn__icon" />
-          <span>Envoyer ma demande</span>
+          <span>
+            {isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'}
+          </span>
         </button>
 
         {/* Pied de formulaire (2:58260 & 2:58307) */}

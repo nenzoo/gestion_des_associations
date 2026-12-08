@@ -1,19 +1,17 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { MEMBERSHIP_STATUS, ROLES } from '../data/authMockData';
-import { getCurrentUser } from '../services/authService';
+import { useAuth } from '../context/AuthContext';
 
 /**
  * Garde de route pour l'espace étudiant (/etudiant/*).
- * Règle métier validée :
- * - Non connecté -> redirection vers /connexion
- * - Statut EN_ATTENTE, REFUSEE ou REVOQUEE (hors Administrateur) -> redirection vers /adhesion/envoyee
- * - Rôle différent de ROLES.STUDENT (Présidente, Secrétaire, Trésorier, Administrateur)
- *   -> redirection vers l'espace correspondant au rôle
- * - Rôle ROLES.STUDENT au statut ACCEPTEE et actif -> accès autorisé à StudentLayout
  */
 function ProtectedStudentRoute({ children }) {
   const location = useLocation();
-  const user = getCurrentUser();
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
 
   if (!user) {
     return <Navigate to="/connexion" state={{ from: location }} replace />;
@@ -30,6 +28,8 @@ function ProtectedStudentRoute({ children }) {
         state={{
           from: location,
           email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
           status:
             user.membershipAccessStatus === 'REVOQUEE'
               ? 'REVOQUEE'

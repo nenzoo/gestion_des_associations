@@ -2,28 +2,22 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthSplitShell from './AuthSplitShell';
 import { MEMBERSHIP_STATUS, ROLES } from '../../data/authMockData';
-import {
-  getInitialLoginForm,
-  loginWithCredentials,
-} from '../../services/authService';
+import { useAuth } from '../../context/AuthContext';
+import { getInitialLoginForm } from '../../services/authService';
 import logInIcon from '../../assets/icons/log-in.svg';
 import eyeOffIcon from '../../assets/icons/eye-off.svg';
 import checkIcon from '../../assets/icons/check.svg';
 import arrowRightIcon from '../../assets/icons/arrow-right.svg';
 import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
 
-const TEST_STUDENT_PROFILES = [
+const DEV_TEST_PROFILES = [
   {
-    label: 'Manon Laurent (ACCEPTEE)',
+    label: 'Manon Laurent (Étudiante)',
     email: 'manon.laurent@univ-lyon2.fr',
   },
   {
-    label: 'Étudiant test (EN_ATTENTE)',
-    email: 'etudiant.attente@univ-lyon2.fr',
-  },
-  {
-    label: 'Étudiant test (REFUSEE)',
-    email: 'etudiant.refuse@univ-lyon2.fr',
+    label: 'Sarah Lefèvre (Révoquée)',
+    email: 'sarah.lefevre@univ-lyon2.fr',
   },
   {
     label: 'Emma Martin (Présidente)',
@@ -36,6 +30,10 @@ const TEST_STUDENT_PROFILES = [
   {
     label: 'Adam Benali (Trésorier)',
     email: 'adam.benali@univ-lyon2.fr',
+  },
+  {
+    label: 'Admin système',
+    email: 'admin@clubmanager.fr',
   },
 ];
 
@@ -58,31 +56,43 @@ function getDefaultRouteForRole(role) {
 function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { login } = useAuth();
   const initialForm = getInitialLoginForm();
 
   const [email, setEmail] = useState(initialForm.email);
   const [password, setPassword] = useState(initialForm.password);
   const [rememberMe, setRememberMe] = useState(initialForm.rememberMe);
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setErrorMessage('');
     setFeedbackMessage('');
+    setIsSubmitting(true);
 
-    const result = loginWithCredentials({ email, password, rememberMe });
+    const result = await login({ email, password, rememberMe });
+    setIsSubmitting(false);
 
     if (!result.ok) {
+      if (result.code === 'MEMBERSHIP_REVOKED') {
+        navigate('/adhesion/envoyee', {
+          replace: true,
+          state: {
+            email: email.trim().toLowerCase(),
+            status: 'REVOQUEE',
+            reason: result.data?.motif_revocation || '',
+          },
+        });
+        return;
+      }
+
       setErrorMessage(result.error);
       return;
     }
 
-    // Règle fondamentale §4 : Si la demande d'adhésion est EN_ATTENTE ou REFUSEE,
-    // ou si l'accès membre a été révoqué (membershipAccessStatus === 'REVOQUEE'),
-    // l'étudiant consulte le statut de son dossier sans accéder à l'espace membre.
-    // Le compte ADMINISTRATEUR (non-membre étudiant) est exempté de ce contrôle d'adhésion.
     if (
       result.user.role !== ROLES.ADMIN &&
       (result.user.membershipStatus !== MEMBERSHIP_STATUS.ACCEPTEE ||
@@ -92,6 +102,8 @@ function LoginPage() {
         replace: true,
         state: {
           email: result.user.email,
+          firstName: result.user.firstName,
+          lastName: result.user.lastName,
           status:
             result.user.membershipAccessStatus === 'REVOQUEE'
               ? 'REVOQUEE'
@@ -104,7 +116,6 @@ function LoginPage() {
     const defaultDestination = getDefaultRouteForRole(result.user.role);
     const requestedPath = location.state?.from?.pathname;
 
-    // Éviter de rediriger un membre du bureau vers /etudiant/* ou un étudiant vers /presidente/*
     let destination = defaultDestination;
     if (requestedPath) {
       const isStudentPath = requestedPath.startsWith('/etudiant');
@@ -141,34 +152,36 @@ function LoginPage() {
         </p>
       </div>
 
-      {/* Sélecteur des profils fictifs de test (Étudiants, Présidente, Secrétaire) */}
-      <div className="auth-demo-profiles">
-        <span className="auth-demo-profiles__title">
-          PROFILS DE TEST (ÉTUDIANTS &amp; BUREAU)
-        </span>
-        <div className="auth-demo-profiles__list">
-          {TEST_STUDENT_PROFILES.map((profile) => {
-            const isSelected =
-              email.trim().toLowerCase() === profile.email.toLowerCase();
-            return (
-              <button
-                key={profile.email}
-                type="button"
-                className={`auth-demo-profiles__btn ${
-                  isSelected ? 'auth-demo-profiles__btn--active' : ''
-                }`}
-                onClick={() => {
-                  setEmail(profile.email);
-                  setErrorMessage('');
-                  setFeedbackMessage('');
-                }}
-              >
-                {profile.label}
-              </button>
-            );
-          })}
+      {/* Sélecteur de profils de développement local uniquement */}
+      {import.meta.env.DEV && (
+        <div className="auth-demo-profiles">
+          <span className="auth-demo-profiles__title">
+            COMPTES LOCAUX DE TEST (DÉVELOPPEMENT)
+          </span>
+          <div className="auth-demo-profiles__list">
+            {DEV_TEST_PROFILES.map((profile) => {
+              const isSelected =
+                email.trim().toLowerCase() === profile.email.toLowerCase();
+              return (
+                <button
+                  key={profile.email}
+                  type="button"
+                  className={`auth-demo-profiles__btn ${
+                    isSelected ? 'auth-demo-profiles__btn--active' : ''
+                  }`}
+                  onClick={() => {
+                    setEmail(profile.email);
+                    setErrorMessage('');
+                    setFeedbackMessage('');
+                  }}
+                >
+                  {profile.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {/* Champ · E-mail universitaire (2:58427 & 2:58464) */}
@@ -282,9 +295,13 @@ function LoginPage() {
         )}
 
         {/* Bouton · Se connecter (2:58442 & 2:58479) */}
-        <button type="submit" className="auth-primary-btn">
+        <button
+          type="submit"
+          className="auth-primary-btn"
+          disabled={isSubmitting}
+        >
           <img src={arrowRightIcon} alt="" className="auth-primary-btn__icon" />
-          <span>Se connecter</span>
+          <span>{isSubmitting ? 'Connexion en cours…' : 'Se connecter'}</span>
         </button>
 
         {/* Liens bas de carte (2:58445 & 2:58446) */}
