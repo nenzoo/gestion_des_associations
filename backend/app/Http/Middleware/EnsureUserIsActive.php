@@ -36,6 +36,15 @@ class EnsureUserIsActive
             return $next($request);
         }
 
+        if (! $utilisateur->isAccountActive()) {
+            $this->terminateSessionIfPresent($request);
+
+            return response()->json([
+                'message' => 'Votre compte a été désactivé par l’administration.',
+                'code' => 'ACCOUNT_DISABLED',
+            ], 403);
+        }
+
         if ($utilisateur->isRevoked()) {
             $this->terminateSessionIfPresent($request);
 

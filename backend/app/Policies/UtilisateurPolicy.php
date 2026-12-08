@@ -31,6 +31,21 @@ class UtilisateurPolicy
         return $this->canManageMembers($utilisateur);
     }
 
+    public function viewAdminAccess(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->isAdmin();
+    }
+
+    public function createInitialPresident(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->isAdmin();
+    }
+
+    public function manageBoardAccess(Utilisateur $utilisateur, Utilisateur $cible): bool
+    {
+        return $utilisateur->isAdmin() && $cible->isBoardMember();
+    }
+
     private function canManageMembers(Utilisateur $utilisateur): bool
     {
         return $utilisateur->isActiveMember()

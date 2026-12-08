@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AnnonceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DemandeAdhesionController;
@@ -83,6 +84,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('/operations-financieres', [OperationFinanciereController::class, 'store']);
             Route::put('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'update']);
             Route::delete('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'destroy']);
+        });
+
+        // Administration système (ADMINISTRATEUR uniquement)
+        Route::middleware('role:ADMINISTRATEUR')->prefix('admin')->group(function (): void {
+            Route::get('/president-initial', [AdminController::class, 'initialPresidentStatus']);
+            Route::post('/president-initial', [AdminController::class, 'storeInitialPresident']);
+            Route::get('/acces', [AdminController::class, 'listBoardAccess']);
+            Route::post('/acces/{utilisateur}/desactiver', [AdminController::class, 'deactivateBoardAccess']);
+            Route::post('/acces/{utilisateur}/reactiver', [AdminController::class, 'reactivateBoardAccess']);
         });
     });
 });

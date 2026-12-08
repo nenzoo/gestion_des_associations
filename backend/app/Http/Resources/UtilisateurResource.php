@@ -26,6 +26,7 @@ class UtilisateurResource extends JsonResource
             'role' => $this->role->value,
             'role_label' => $this->roleLabel(),
             'statut_adhesion' => $this->statut_adhesion?->value,
+            'compte_actif' => $this->isAccountActive(),
             'motif_revocation' => $this->motif_revocation,
             'date_revocation' => $this->date_revocation?->toIso8601String(),
             'demande_adhesion_id' => $this->demande_adhesion_id,

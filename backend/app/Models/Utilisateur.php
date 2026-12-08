@@ -36,6 +36,7 @@ class Utilisateur extends Authenticatable
         'numero_etudiant',
         'role',
         'statut_adhesion',
+        'compte_actif',
         'motif_revocation',
         'date_revocation',
         'demande_adhesion_id',
@@ -58,6 +59,7 @@ class Utilisateur extends Authenticatable
             'mot_de_passe' => 'hashed',
             'role' => Role::class,
             'statut_adhesion' => StatutAdhesion::class,
+            'compte_actif' => 'boolean',
             'date_revocation' => 'datetime',
         ];
     }
@@ -86,6 +88,15 @@ class Utilisateur extends Authenticatable
         return $this->role === Role::ETUDIANT;
     }
 
+    public function isAccountActive(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return (bool) ($this->compte_actif ?? true);
+    }
+
     public function isRevoked(): bool
     {
         return $this->statut_adhesion === StatutAdhesion::REVOQUEE;
@@ -97,7 +108,8 @@ class Utilisateur extends Authenticatable
             return true;
         }
 
-        return $this->statut_adhesion === StatutAdhesion::ACTIVE;
+        return $this->isAccountActive()
+            && $this->statut_adhesion === StatutAdhesion::ACTIVE;
     }
 
     public function roleLabel(): string

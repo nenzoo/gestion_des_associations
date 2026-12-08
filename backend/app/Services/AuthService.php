@@ -29,6 +29,14 @@ class AuthService
         }
 
         if (! $utilisateur->isAdmin()) {
+            if (! $utilisateur->isAccountActive()) {
+                throw new BusinessRuleException(
+                    message: 'Votre compte a été désactivé par l’administration.',
+                    errorCode: 'ACCOUNT_DISABLED',
+                    statusCode: 403,
+                );
+            }
+
             if ($utilisateur->isRevoked()) {
                 throw new BusinessRuleException(
                     message: 'Votre accès membre a été révoqué par le bureau.',
@@ -79,6 +87,14 @@ class AuthService
         $utilisateur = Utilisateur::query()
             ->where('email', $normalizedEmail)
             ->first();
+
+        if ($utilisateur !== null && ! $utilisateur->isAdmin() && ! $utilisateur->isAccountActive()) {
+            throw new BusinessRuleException(
+                message: 'Votre compte a été désactivé par l’administration.',
+                errorCode: 'ACCOUNT_DISABLED',
+                statusCode: 403,
+            );
+        }
 
         if ($utilisateur !== null && ! $utilisateur->isAdmin() && $utilisateur->isRevoked()) {
             Password::broker()->deleteToken($utilisateur);
