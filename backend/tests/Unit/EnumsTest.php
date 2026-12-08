@@ -60,12 +60,12 @@ class EnumsTest extends TestCase
     public function test_statut_evenement_enum_exposes_exact_expected_values(): void
     {
         $this->assertSame(
-            ['A_VENIR', 'TERMINE', 'ANNULE'],
+            ['BROUILLON', 'A_VENIR', 'TERMINE', 'ANNULE'],
             array_map(static fn (StatutEvenement $case): string => $case->value, StatutEvenement::cases())
         );
 
         $this->expectException(ValueError::class);
-        StatutEvenement::from('BROUILLON');
+        StatutEvenement::from('ARCHIVE');
     }
 
     public function test_statut_inscription_enum_exposes_exact_expected_values(): void

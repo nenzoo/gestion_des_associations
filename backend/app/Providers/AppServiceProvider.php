@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use App\Models\DemandeAdhesion;
+use App\Models\Evenement;
+use App\Models\Inscription;
 use App\Models\Utilisateur;
 use App\Policies\DemandeAdhesionPolicy;
+use App\Policies\EvenementPolicy;
+use App\Policies\InscriptionPolicy;
 use App\Policies\UtilisateurPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -28,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(DemandeAdhesion::class, DemandeAdhesionPolicy::class);
+        Gate::policy(Evenement::class, EvenementPolicy::class);
+        Gate::policy(Inscription::class, InscriptionPolicy::class);
         Gate::policy(Utilisateur::class, UtilisateurPolicy::class);
 
         RateLimiter::for('login', function (Request $request): Limit {

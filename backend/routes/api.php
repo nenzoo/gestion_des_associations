@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DemandeAdhesionController;
+use App\Http\Controllers\Api\EvenementController;
+use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\MembreController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -24,24 +26,40 @@ Route::post('/activation-mot-de-passe', [AuthController::class, 'activateAccount
 Route::post('/demandes-adhesion', [DemandeAdhesionController::class, 'store'])
     ->middleware('throttle:membership-request');
 
+// Catalogue public des événements (exclut les brouillons)
+Route::get('/evenements', [EvenementController::class, 'indexPublic']);
+Route::get('/evenements/{evenement}', [EvenementController::class, 'show']);
+
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::middleware('active.member')->group(function (): void {
         Route::get('/me', [AuthController::class, 'me']);
 
-        // Gestion quotidienne des demandes d'adhésion et des membres (Présidence et Secrétariat uniquement)
+        // Espace étudiant : inscriptions aux événements (ETUDIANT actif uniquement)
+        Route::middleware('role:ETUDIANT')->group(function (): void {
+            Route::get('/mes-inscriptions', [InscriptionController::class, 'myRegistrations']);
+            Route::post('/evenements/{evenement}/inscription', [InscriptionController::class, 'register']);
+            Route::delete('/evenements/{evenement}/inscription', [InscriptionController::class, 'cancel']);
+        });
+
+        // Gestion quotidienne (Présidence et Secrétariat uniquement)
         Route::middleware('role:PRESIDENT,SECRETAIRE')->group(function (): void {
             Route::get('/demandes-adhesion', [DemandeAdhesionController::class, 'index']);
             Route::get('/demandes-adhesion/{demandeAdhesion}', [DemandeAdhesionController::class, 'show']);
             Route::post('/demandes-adhesion/{demandeAdhesion}/accepter', [DemandeAdhesionController::class, 'accept']);
             Route::post('/demandes-adhesion/{demandeAdhesion}/refuser', [DemandeAdhesionController::class, 'refuse']);
 
-            // Gestion des membres (Présidence, Secrétariat, Administrateur)
             Route::get('/membres', [MembreController::class, 'index']);
             Route::get('/membres/{utilisateur}', [MembreController::class, 'show']);
             Route::post('/membres/{utilisateur}/revoquer', [MembreController::class, 'revoke']);
             Route::post('/membres/{utilisateur}/reactiver', [MembreController::class, 'reactivate']);
+
+            Route::get('/gestion/evenements', [EvenementController::class, 'indexManagement']);
+            Route::post('/evenements', [EvenementController::class, 'store']);
+            Route::put('/evenements/{evenement}', [EvenementController::class, 'update']);
+            Route::post('/evenements/{evenement}/annuler', [EvenementController::class, 'cancel']);
+            Route::delete('/evenements/{evenement}', [EvenementController::class, 'destroy']);
         });
     });
 });

@@ -5,7 +5,11 @@ namespace Database\Seeders;
 use App\Enums\Role;
 use App\Enums\StatutAdhesion;
 use App\Enums\StatutDemande;
+use App\Enums\StatutEvenement;
+use App\Enums\StatutInscription;
 use App\Models\DemandeAdhesion;
+use App\Models\Evenement;
+use App\Models\Inscription;
 use App\Models\Utilisateur;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -33,7 +37,7 @@ class DevAuthSeeder extends Seeder
         );
 
         // 2. Membres du bureau (Présidente, Secrétaire, Trésorier)
-        Utilisateur::firstOrCreate(
+        $president = Utilisateur::firstOrCreate(
             ['email' => 'emma.martin@univ-lyon2.fr'],
             [
                 'nom' => 'Martin',
@@ -80,7 +84,7 @@ class DevAuthSeeder extends Seeder
             ]
         );
 
-        Utilisateur::firstOrCreate(
+        $manon = Utilisateur::firstOrCreate(
             ['email' => 'manon.laurent@univ-lyon2.fr'],
             [
                 'nom' => 'Laurent',
@@ -148,6 +152,88 @@ class DevAuthSeeder extends Seeder
                 'numero_etudiant' => '22610714',
                 'date_demande' => Carbon::parse('2026-11-04 16:45:00'),
                 'motif_refus' => 'Certificat de scolarité Lyon 2 non conforme.',
+            ]
+        );
+
+        // 6. Événements de démonstration (à venir, brouillon, passé) + inscription initiale Manon
+        $evtAtelier = Evenement::firstOrCreate(
+            ['titre' => 'Atelier CV & café'],
+            [
+                'description' => 'Relecture personnalisée de ton CV et conseils de recherche de stage autour d’un café convivial.',
+                'date_evenement' => now()->addDays(10)->setTime(14, 0),
+                'lieu' => 'Campus Berges du Rhône · B204',
+                'categorie' => 'Atelier',
+                'capacite_max' => 30,
+                'tarif' => '0.00',
+                'statut' => StatutEvenement::A_VENIR,
+                'utilisateur_id' => $president->id,
+            ]
+        );
+
+        Evenement::firstOrCreate(
+            ['titre' => 'Campus solidaire'],
+            [
+                'description' => 'Matinée d’entraide et distribution de paniers solidaires pour les étudiants de Lyon 2.',
+                'date_evenement' => now()->addDays(15)->setTime(10, 0),
+                'lieu' => 'Maison des étudiants, Lyon 7e',
+                'categorie' => 'Solidarité',
+                'capacite_max' => 60,
+                'tarif' => '0.00',
+                'statut' => StatutEvenement::A_VENIR,
+                'utilisateur_id' => $president->id,
+            ]
+        );
+
+        Evenement::firstOrCreate(
+            ['titre' => 'La Nuit des Lumières'],
+            [
+                'description' => 'Grande soirée annuelle d’Agora à La Sucrière : concerts étudiants, scénographie lumineuse et rencontres.',
+                'date_evenement' => now()->addDays(25)->setTime(19, 0),
+                'lieu' => 'La Sucrière, Lyon 2e',
+                'categorie' => 'Soirée',
+                'capacite_max' => 120,
+                'tarif' => '12.00',
+                'statut' => StatutEvenement::A_VENIR,
+                'utilisateur_id' => $president->id,
+            ]
+        );
+
+        Evenement::firstOrCreate(
+            ['titre' => 'Les retrouvailles de décembre'],
+            [
+                'description' => 'Soirée conviviale de fin de semestre pour célébrer les projets étudiants avant les congés d’hiver.',
+                'date_evenement' => now()->addDays(35)->setTime(18, 0),
+                'lieu' => 'Maison des étudiants, Lyon 7e',
+                'categorie' => 'Soirée',
+                'capacite_max' => 80,
+                'tarif' => '0.00',
+                'statut' => StatutEvenement::BROUILLON,
+                'utilisateur_id' => $president->id,
+            ]
+        );
+
+        Evenement::firstOrCreate(
+            ['titre' => 'Soirée de rentrée Agora'],
+            [
+                'description' => 'Grande rencontre d’accueil des nouveaux membres de la rentrée.',
+                'date_evenement' => now()->subDays(20)->setTime(19, 30),
+                'lieu' => 'Campus Berges du Rhône · Cour d’honneur',
+                'categorie' => 'Soirée',
+                'capacite_max' => 150,
+                'tarif' => '0.00',
+                'statut' => StatutEvenement::TERMINE,
+                'utilisateur_id' => $president->id,
+            ]
+        );
+
+        Inscription::firstOrCreate(
+            [
+                'utilisateur_id' => $manon->id,
+                'evenement_id' => $evtAtelier->id,
+            ],
+            [
+                'date_inscription' => now()->subDay(),
+                'statut' => StatutInscription::ACTIVE,
             ]
         );
     }
