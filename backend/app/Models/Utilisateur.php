@@ -8,15 +8,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 class Utilisateur extends Authenticatable
 {
-    use Notifiable;
+    use HasApiTokens, Notifiable;
 
     /**
      * @var string
      */
     protected $table = 'utilisateurs';
+
+    /**
+     * @var string
+     */
+    protected $authPasswordName = 'mot_de_passe';
 
     /**
      * @var list<string>
@@ -59,6 +65,50 @@ class Utilisateur extends Authenticatable
     public function getAuthPasswordName(): string
     {
         return 'mot_de_passe';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === Role::ADMINISTRATEUR;
+    }
+
+    public function isBoardMember(): bool
+    {
+        return in_array($this->role, [
+            Role::PRESIDENT,
+            Role::SECRETAIRE,
+            Role::TRESORIER,
+        ], true);
+    }
+
+    public function isOrdinaryMember(): bool
+    {
+        return $this->role === Role::ETUDIANT;
+    }
+
+    public function isRevoked(): bool
+    {
+        return $this->statut_adhesion === StatutAdhesion::REVOQUEE;
+    }
+
+    public function isActiveMember(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->statut_adhesion === StatutAdhesion::ACTIVE;
+    }
+
+    public function roleLabel(): string
+    {
+        return match ($this->role) {
+            Role::ADMINISTRATEUR => 'Administrateur',
+            Role::ETUDIANT => 'Membre',
+            Role::PRESIDENT => 'Présidente',
+            Role::SECRETAIRE => 'Secrétaire',
+            Role::TRESORIER => 'Trésorier',
+        };
     }
 
     /**

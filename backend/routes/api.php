@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DemandeAdhesionController;
+use App\Http\Controllers\Api\MembreController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -11,4 +14,33 @@ Route::get('/health', function () {
         'app' => config('app.name'),
         'database' => 'connected',
     ]);
+});
+
+// Authentification SPA Sanctum (session + cookies)
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+// Soumission publique d'une demande d'adhésion
+Route::post('/demandes-adhesion', [DemandeAdhesionController::class, 'store'])
+    ->middleware('throttle:membership-request');
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::middleware('active.member')->group(function (): void {
+        Route::get('/me', [AuthController::class, 'me']);
+
+        // Gestion des demandes d'adhésion (Présidence, Secrétariat, Administrateur)
+        Route::middleware('role:ADMINISTRATEUR,PRESIDENT,SECRETAIRE')->group(function (): void {
+            Route::get('/demandes-adhesion', [DemandeAdhesionController::class, 'index']);
+            Route::get('/demandes-adhesion/{demandeAdhesion}', [DemandeAdhesionController::class, 'show']);
+            Route::post('/demandes-adhesion/{demandeAdhesion}/accepter', [DemandeAdhesionController::class, 'accept']);
+            Route::post('/demandes-adhesion/{demandeAdhesion}/refuser', [DemandeAdhesionController::class, 'refuse']);
+
+            // Gestion des membres (Présidence, Secrétariat, Administrateur)
+            Route::get('/membres', [MembreController::class, 'index']);
+            Route::get('/membres/{utilisateur}', [MembreController::class, 'show']);
+            Route::post('/membres/{utilisateur}/revoquer', [MembreController::class, 'revoke']);
+            Route::post('/membres/{utilisateur}/reactiver', [MembreController::class, 'reactivate']);
+        });
+    });
 });
