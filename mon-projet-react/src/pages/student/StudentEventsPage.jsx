@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import EventCard from '../../components/EventCard';
 import AnnouncementCard from '../../components/AnnouncementCard';
 import {
-  cancelEventRegistration,
-  getEventsWithRegistrationState,
   getStudentAnnouncements,
   getStudentEventCategories,
-  registerForEvent,
 } from '../../services/studentService';
+import {
+  cancelRegistrationApi,
+  fetchPublicEvents,
+  registerForEventApi,
+} from '../../services/eventApiService';
 import searchIcon from '../../assets/icons/search.svg';
 import plusIcon from '../../assets/icons/plus.svg';
 import infoIcon from '../../assets/icons/info.svg';
@@ -20,29 +22,53 @@ function StudentEventsPage() {
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [, setRefreshIndex] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [filteredEvents, setFilteredEvents] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isMutating, setIsMutating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
-  const filteredEvents = getEventsWithRegistrationState({
-    category: selectedCategory,
-    search: searchQuery,
-  });
+  useEffect(() => {
+    let active = true;
+    fetchPublicEvents({
+      category: selectedCategory,
+      search: searchQuery,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.ok) {
+        setFilteredEvents(result.events);
+      } else {
+        setErrorMessage(result.error || 'Impossible de charger les événements.');
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedCategory, searchQuery, reloadKey]);
 
-  const handleEventAction = (event) => {
+  const handleEventAction = async (event) => {
+    if (isMutating) {
+      return;
+    }
     setFeedbackMessage('');
     setErrorMessage('');
+    setIsMutating(true);
 
     const result = event.isRegistered
-      ? cancelEventRegistration(event.id)
-      : registerForEvent(event.id);
+      ? await cancelRegistrationApi(event.id)
+      : await registerForEventApi(event.id);
+    setIsMutating(false);
 
     if (!result.ok) {
       setErrorMessage(result.error);
       return;
     }
 
-    setRefreshIndex((prev) => prev + 1);
+    setReloadKey((prev) => prev + 1);
     setFeedbackMessage(result.message);
   };
 
@@ -142,7 +168,13 @@ function StudentEventsPage() {
       )}
 
       {/* Grille des événements (2:58000 Bureau / 2:58117 Mobile) */}
-      {filteredEvents.length > 0 ? (
+      {isLoading ? (
+        <div className="student-placeholder-card">
+          <h2 className="student-placeholder-card__title">
+            Chargement des événements…
+          </h2>
+        </div>
+      ) : filteredEvents.length > 0 ? (
         <div className="student-events-grid" data-node-id="2:58000">
           {filteredEvents.map((event) => {
             const isRegistered = Boolean(event.isRegistered);

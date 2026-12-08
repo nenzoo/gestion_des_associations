@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ROLES } from '../../data/authMockData';
 import { useAuth } from '../../context/AuthContext';
 import { getManagementDashboardOverview } from '../../services/managementService';
+import { fetchManagedEvents } from '../../services/eventApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import './ManagementPages.css';
 
@@ -130,21 +131,52 @@ function formatProcessRequestsButtonLabel(pendingCount) {
 function ManagementDashboardPage() {
   const location = useLocation();
   const { user } = useAuth();
+  const [liveUpcomingEvents, setLiveUpcomingEvents] = useState(null);
   const [, setVersion] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    const loadEvents = () => {
+      fetchManagedEvents({ tab: 'UPCOMING' }).then((res) => {
+        if (active && res.ok) {
+          setLiveUpcomingEvents(res.events);
+        }
+      });
+    };
+
+    loadEvents();
+
     const handleSync = () => {
       setVersion((v) => v + 1);
+      loadEvents();
     };
     window.addEventListener('clubmanager:management-updated', handleSync);
     window.addEventListener('clubmanager:user-updated', handleSync);
     return () => {
+      active = false;
       window.removeEventListener('clubmanager:management-updated', handleSync);
       window.removeEventListener('clubmanager:user-updated', handleSync);
     };
   }, []);
 
-  const overview = getManagementDashboardOverview();
+  const baseOverview = getManagementDashboardOverview();
+  const upcomingMeetings = liveUpcomingEvents ?? baseOverview.upcomingMeetings;
+  const totalUpcomingRegistrations = upcomingMeetings.reduce(
+    (sum, evt) => sum + (Number(evt.registeredCount) || 0),
+    0
+  );
+  const overview = {
+    ...baseOverview,
+    upcomingMeetings,
+    kpis: {
+      ...baseOverview.kpis,
+      upcomingEventsCount: upcomingMeetings.length,
+      totalRegistrationsText:
+        totalUpcomingRegistrations <= 1
+          ? `${totalUpcomingRegistrations} inscription confirmée`
+          : `${totalUpcomingRegistrations} inscriptions confirmées`,
+    },
+  };
   const isPresident = user?.role === ROLES.PRESIDENT;
 
   // Conserver les chemins existants dans AppRoutes.jsx (/president/* ou /secretaire/*, ou /presidente/* si appelé via cet alias)

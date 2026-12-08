@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import EventCard from '../../components/EventCard';
 import AnnouncementCard from '../../components/AnnouncementCard';
 import {
   getAssociationStats,
   getHomeAnnouncements,
-  getPublicEvents,
 } from '../../services/publicService';
+import { fetchPublicEvents } from '../../services/eventApiService';
 import heroCampusImg from '../../assets/images/hero-campus.png';
 import arrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
 import heartIcon from '../../assets/icons/heart.svg';
@@ -14,16 +14,35 @@ import './HomePage.css';
 
 function HomePage() {
   const stats = getAssociationStats();
-  const events = getPublicEvents();
   const announcements = getHomeAnnouncements();
 
+  const [events, setEvents] = useState([]);
   const [activeSlide, setActiveSlide] = useState(0);
 
+  useEffect(() => {
+    let active = true;
+    fetchPublicEvents().then((result) => {
+      if (active && result.ok) {
+        setEvents(result.events);
+        setActiveSlide(0);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handlePrevSlide = () => {
+    if (events.length === 0) {
+      return;
+    }
     setActiveSlide((prev) => (prev === 0 ? events.length - 1 : prev - 1));
   };
 
   const handleNextSlide = () => {
+    if (events.length === 0) {
+      return;
+    }
     setActiveSlide((prev) => (prev === events.length - 1 ? 0 : prev + 1));
   };
 

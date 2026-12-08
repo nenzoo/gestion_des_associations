@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { EVENT_PUBLICATION_STATUS } from '../../data/managementMockData';
+import { EVENT_CATEGORIES } from '../../data/publicMockData';
 import {
-  getManagedEventsView,
-  createManagedEvent,
-  updateManagedEvent,
-  deleteManagedEvent,
-} from '../../services/managementService';
+  cancelEventApi,
+  createEventApi,
+  deleteEventApi,
+  fetchManagedEvents,
+  updateEventApi,
+} from '../../services/eventApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import './ManagementPages.css';
 
@@ -75,7 +77,7 @@ function CloseModalIcon() {
 const DEFAULT_EVENT_FORM = {
   title: '',
   description: '',
-  dateInput: '2026-12-05',
+  dateInput: '',
   timeInput: '18:00',
   location: '',
   totalCapacity: '50',
@@ -84,22 +86,22 @@ const DEFAULT_EVENT_FORM = {
 };
 
 function getEventPublicationBadge(evt) {
-  if (evt.publicationStatus === EVENT_PUBLICATION_STATUS.DRAFT) {
+  if (evt.statutEffectif === 'BROUILLON') {
     return {
       label: 'Brouillon',
       className: 'management-status-badge management-status-badge--neutral',
     };
   }
-  if (evt.effectiveTab === 'PAST') {
+  if (evt.statutEffectif === 'ANNULE') {
     return {
-      label:
-        evt.publicationStatus === EVENT_PUBLICATION_STATUS.PAST
-          ? 'Passé'
-          : 'Publié',
-      className:
-        evt.publicationStatus === EVENT_PUBLICATION_STATUS.PAST
-          ? 'management-status-badge management-status-badge--neutral'
-          : 'management-status-badge management-status-badge--accepted',
+      label: 'Annulé',
+      className: 'management-status-badge management-status-badge--refused',
+    };
+  }
+  if (evt.statutEffectif === 'TERMINE' || evt.effectiveTab === 'PAST') {
+    return {
+      label: 'Passé',
+      className: 'management-status-badge management-status-badge--neutral',
     };
   }
   return {
@@ -114,6 +116,11 @@ function formatEventsPaginationSummary(tab, count) {
       ? `${count} brouillon en cours`
       : `${count} brouillons en cours`;
   }
+  if (tab === 'CANCELLED') {
+    return count <= 1
+      ? `${count} événement annulé affiché`
+      : `${count} événements annulés affichés`;
+  }
   if (tab === 'PAST') {
     return count <= 1
       ? `${count} événement passé affiché`
@@ -125,26 +132,15 @@ function formatEventsPaginationSummary(tab, count) {
 }
 
 function extractDateAndTimeFromEvent(evt) {
-  const dateInput =
-    evt.dateInput || (evt.startIso ? String(evt.startIso).slice(0, 10) : '2026-12-10');
-  const timeInput =
-    evt.timeInput || (evt.startIso ? String(evt.startIso).slice(11, 16) : '18:00');
-  const numericPrice =
-    evt.priceAmount !== undefined
-      ? String(evt.priceAmount)
-      : evt.priceText === 'Gratuit'
-      ? '0'
-      : String(parseFloat(evt.priceText) || 0);
-
   return {
     title: evt.title || '',
     description: evt.description || '',
-    dateInput,
-    timeInput,
-    location: evt.location || '',
+    dateInput: evt.dateInput || '',
+    timeInput: evt.timeInput || '18:00',
+    location: evt.rawLocation ?? evt.location ?? '',
     totalCapacity: String(evt.totalCapacity || 50),
-    priceAmount: numericPrice,
-    category: evt.category || 'Soirée',
+    priceAmount: String(evt.priceAmount ?? '0'),
+    category: evt.rawCategory || '',
   };
 }
 
@@ -152,39 +148,65 @@ function ManagementEventsPage() {
   const [activeTab, setActiveTab] = useState('UPCOMING');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [, setVersion] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [view, setView] = useState({
+    events: [],
+    draftEvents: [],
+    categories: EVENT_CATEGORIES,
+    counts: { upcoming: 0, drafts: 0, past: 0, cancelled: 0 },
+  });
 
   // État de l'éditeur (Création / Modification / Publication de brouillon — Figma 2:62262)
   const [editorMode, setEditorMode] = useState(null); // 'CREATE' | 'EDIT' | null
   const [editingEvent, setEditingEvent] = useState(null);
   const [formData, setFormData] = useState(DEFAULT_EVENT_FORM);
   const [publishConsent, setPublishConsent] = useState(true);
+  const [isSubmittingEditor, setIsSubmittingEditor] = useState(false);
   const [editorError, setEditorError] = useState('');
 
-  // État du dialogue de suppression (Figma 2:62067)
+  // État du dialogue de suppression ou d'annulation (Figma 2:62067)
   const [deleteModalEvent, setDeleteModalEvent] = useState(null);
+  const [deleteModalAction, setDeleteModalAction] = useState('DELETE'); // 'DELETE' | 'CANCEL'
   const [deleteConsent, setDeleteConsent] = useState(false);
+  const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
   useEffect(() => {
-    const handleSync = () => {
-      setVersion((v) => v + 1);
-    };
-    window.addEventListener('clubmanager:management-updated', handleSync);
-    window.addEventListener('clubmanager:user-updated', handleSync);
-    return () => {
-      window.removeEventListener('clubmanager:management-updated', handleSync);
-      window.removeEventListener('clubmanager:user-updated', handleSync);
-    };
-  }, []);
+    let active = true;
 
-  const view = getManagedEventsView({
-    tab: activeTab,
-    search: searchQuery,
-    category: selectedCategory,
-  });
+    fetchManagedEvents({
+      tab: activeTab,
+      search: searchQuery,
+      category: selectedCategory,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (!result.ok) {
+        setLoadError(
+          result.error || 'Impossible de charger la liste des événements.'
+        );
+        setIsLoading(false);
+        return;
+      }
+      setLoadError('');
+      setView({
+        events: result.events,
+        draftEvents: result.draftEvents,
+        categories: result.categories,
+        counts: result.counts,
+      });
+      setIsLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab, searchQuery, selectedCategory, reloadKey]);
 
   const categoryOptions = (view.categories || []).filter(
     (cat) => cat.id !== 'all'
@@ -222,31 +244,36 @@ function ManagementEventsPage() {
     }
   };
 
-  const handleSubmitEventForm = (event, { asDraft = false, publishDraft = false } = {}) => {
+  const handleSubmitEventForm = async (
+    event,
+    { asDraft = false, publishDraft = false } = {}
+  ) => {
     if (event) {
       event.preventDefault();
     }
+    if (isSubmittingEditor) {
+      return;
+    }
 
-    if (!asDraft && !publishConsent) {
+    const isSavingDraftWithoutPublishing =
+      asDraft ||
+      (editorMode === 'EDIT' &&
+        editingEvent?.statutEffectif === 'BROUILLON' &&
+        !publishDraft);
+
+    if (!isSavingDraftWithoutPublishing && !publishConsent) {
       setEditorError(
         'Veuillez confirmer la vérification des informations avant publication.'
       );
       return;
     }
 
-    const payload = {
-      title: formData.title,
-      description: formData.description,
-      dateInput: formData.dateInput,
-      timeInput: formData.timeInput,
-      location: formData.location,
-      totalCapacity: Number(formData.totalCapacity),
-      priceAmount: Number(formData.priceAmount),
-      category: formData.category,
-    };
+    setIsSubmittingEditor(true);
+    setEditorError('');
 
     if (editorMode === 'CREATE') {
-      const result = createManagedEvent(payload, { asDraft });
+      const result = await createEventApi(formData, { asDraft });
+      setIsSubmittingEditor(false);
       if (!result.ok) {
         setEditorError(result.error || 'Impossible de créer cet événement.');
         return;
@@ -254,14 +281,16 @@ function ManagementEventsPage() {
       setFeedbackMessage(result.message);
       setActiveTab(asDraft ? 'DRAFTS' : 'UPCOMING');
       handleCloseEditorModal();
-      setVersion((v) => v + 1);
+      window.dispatchEvent(new Event('clubmanager:management-updated'));
+      setReloadKey((k) => k + 1);
       return;
     }
 
     if (editorMode === 'EDIT' && editingEvent) {
-      const result = updateManagedEvent(editingEvent.id, payload, {
+      const result = await updateEventApi(editingEvent.id, formData, {
         publishIfDraft: publishDraft,
       });
+      setIsSubmittingEditor(false);
       if (!result.ok) {
         setEditorError(
           result.error || 'Impossible d’enregistrer les modifications.'
@@ -273,12 +302,14 @@ function ManagementEventsPage() {
         setActiveTab('UPCOMING');
       }
       handleCloseEditorModal();
-      setVersion((v) => v + 1);
+      window.dispatchEvent(new Event('clubmanager:management-updated'));
+      setReloadKey((k) => k + 1);
     }
   };
 
-  const handleOpenDeleteModal = (evt) => {
+  const handleOpenDeleteOrCancelModal = (evt, actionType) => {
     setDeleteModalEvent(evt);
+    setDeleteModalAction(actionType);
     setDeleteConsent(false);
     setDeleteError('');
   };
@@ -289,25 +320,47 @@ function ManagementEventsPage() {
     setDeleteError('');
   };
 
-  const handleConfirmDeleteEvent = (event) => {
+  const handleConfirmDeleteOrCancelEvent = async (event) => {
     event.preventDefault();
-    if (!deleteModalEvent) {
+    if (!deleteModalEvent || isSubmittingDelete) {
       return;
     }
     if (!deleteConsent) {
       setDeleteError(
-        'Veuillez cocher la case pour confirmer la suppression définitive.'
+        deleteModalAction === 'CANCEL'
+          ? 'Veuillez cocher la case pour confirmer l’annulation de l’événement.'
+          : 'Veuillez cocher la case pour confirmer la suppression définitive.'
       );
       return;
     }
-    const result = deleteManagedEvent(deleteModalEvent.id);
+
+    setIsSubmittingDelete(true);
+    setDeleteError('');
+
+    const result =
+      deleteModalAction === 'CANCEL'
+        ? await cancelEventApi(deleteModalEvent.id)
+        : await deleteEventApi(deleteModalEvent.id);
+
+    setIsSubmittingDelete(false);
+
     if (!result.ok) {
-      setDeleteError(result.error || 'Impossible de supprimer cet événement.');
+      setDeleteError(
+        result.error ||
+          (deleteModalAction === 'CANCEL'
+            ? 'Impossible d’annuler cet événement.'
+            : 'Impossible de supprimer cet événement.')
+      );
       return;
     }
+
     setFeedbackMessage(result.message);
+    if (deleteModalAction === 'CANCEL') {
+      setActiveTab('CANCELLED');
+    }
     handleCloseDeleteModal();
-    setVersion((v) => v + 1);
+    window.dispatchEvent(new Event('clubmanager:management-updated'));
+    setReloadKey((k) => k + 1);
   };
 
   return (
@@ -396,9 +449,27 @@ function ManagementEventsPage() {
         >
           <span data-node-id="2:60346">Passés · {view.counts.past}</span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'CANCELLED'}
+          className={`management-tab ${
+            activeTab === 'CANCELLED' ? 'management-tab--active' : ''
+          }`}
+          onClick={() => setActiveTab('CANCELLED')}
+        >
+          <span>Annulés · {view.counts.cancelled}</span>
+        </button>
       </div>
 
-      {/* Message de retour après création, modification, publication ou suppression */}
+      {/* Message d'erreur ou de confirmation */}
+      {loadError && (
+        <div className="management-feedback-banner" role="alert">
+          <span>{loadError}</span>
+        </div>
+      )}
+
       {feedbackMessage && (
         <div className="management-feedback-banner" role="status">
           <span>{feedbackMessage}</span>
@@ -466,7 +537,11 @@ function ManagementEventsPage() {
           </p>
         </div>
 
-        {view.events.length === 0 ? (
+        {isLoading ? (
+          <div className="management-table__empty">
+            Chargement des événements…
+          </div>
+        ) : view.events.length === 0 ? (
           <div className="management-table__empty">
             Aucun événement ne correspond aux critères sélectionnés.
           </div>
@@ -535,22 +610,52 @@ function ManagementEventsPage() {
                     className="management-row-actions"
                     data-node-id="2:60374"
                   >
-                    <button
-                      type="button"
-                      className="management-action-btn management-action-btn--outline"
-                      onClick={() => handleOpenEditModal(evt)}
-                      data-node-id="2:60375"
-                    >
-                      <span data-node-id="2:60376">Modifier</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="management-action-btn management-action-btn--danger"
-                      onClick={() => handleOpenDeleteModal(evt)}
-                      data-node-id="2:60377"
-                    >
-                      <span data-node-id="2:60378">Supprimer</span>
-                    </button>
+                    {(evt.statutEffectif === 'A_VENIR' ||
+                      evt.statutEffectif === 'BROUILLON') && (
+                      <button
+                        type="button"
+                        className="management-action-btn management-action-btn--outline"
+                        onClick={() => handleOpenEditModal(evt)}
+                        data-node-id="2:60375"
+                      >
+                        <span data-node-id="2:60376">Modifier</span>
+                      </button>
+                    )}
+
+                    {evt.statutEffectif === 'A_VENIR' &&
+                      !evt.canPhysicalDelete && (
+                        <button
+                          type="button"
+                          className="management-action-btn management-action-btn--danger"
+                          onClick={() =>
+                            handleOpenDeleteOrCancelModal(evt, 'CANCEL')
+                          }
+                          data-node-id="2:60377"
+                        >
+                          <span data-node-id="2:60378">Annuler</span>
+                        </button>
+                      )}
+
+                    {evt.canPhysicalDelete && (
+                      <button
+                        type="button"
+                        className="management-action-btn management-action-btn--danger"
+                        onClick={() =>
+                          handleOpenDeleteOrCancelModal(evt, 'DELETE')
+                        }
+                        data-node-id="2:60377"
+                      >
+                        <span data-node-id="2:60378">Supprimer</span>
+                      </button>
+                    )}
+
+                    {(evt.statutEffectif === 'ANNULE' ||
+                      evt.statutEffectif === 'TERMINE') &&
+                      !evt.canPhysicalDelete && (
+                        <p className="management-table__muted">
+                          Historique conservé
+                        </p>
+                      )}
                   </div>
                 </div>
               </div>
@@ -561,7 +666,11 @@ function ManagementEventsPage() {
 
       {/* 4B. Cartes des événements — Vue Mobile (2:60481) */}
       <div className="management-mobile-list" data-node-id="2:60481">
-        {view.events.length === 0 ? (
+        {isLoading ? (
+          <div className="management-table__empty">
+            Chargement des événements…
+          </div>
+        ) : view.events.length === 0 ? (
           <div className="management-mobile-card">
             <p className="management-table__secondary-text">
               Aucun événement ne correspond aux critères sélectionnés.
@@ -619,22 +728,42 @@ function ManagementEventsPage() {
                 </span>
 
                 <div className="management-row-actions" data-node-id="2:60492">
-                  <button
-                    type="button"
-                    className="management-action-btn management-action-btn--outline"
-                    onClick={() => handleOpenEditModal(evt)}
-                    data-node-id="2:60493"
-                  >
-                    <span data-node-id="2:60494">Modifier</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="management-action-btn management-action-btn--danger"
-                    onClick={() => handleOpenDeleteModal(evt)}
-                    data-node-id="2:60495"
-                  >
-                    <span data-node-id="2:60496">Supprimer</span>
-                  </button>
+                  {(evt.statutEffectif === 'A_VENIR' ||
+                    evt.statutEffectif === 'BROUILLON') && (
+                    <button
+                      type="button"
+                      className="management-action-btn management-action-btn--outline"
+                      onClick={() => handleOpenEditModal(evt)}
+                      data-node-id="2:60493"
+                    >
+                      <span data-node-id="2:60494">Modifier</span>
+                    </button>
+                  )}
+                  {evt.statutEffectif === 'A_VENIR' &&
+                    !evt.canPhysicalDelete && (
+                      <button
+                        type="button"
+                        className="management-action-btn management-action-btn--danger"
+                        onClick={() =>
+                          handleOpenDeleteOrCancelModal(evt, 'CANCEL')
+                        }
+                        data-node-id="2:60495"
+                      >
+                        <span data-node-id="2:60496">Annuler</span>
+                      </button>
+                    )}
+                  {evt.canPhysicalDelete && (
+                    <button
+                      type="button"
+                      className="management-action-btn management-action-btn--danger"
+                      onClick={() =>
+                        handleOpenDeleteOrCancelModal(evt, 'DELETE')
+                      }
+                      data-node-id="2:60495"
+                    >
+                      <span data-node-id="2:60496">Supprimer</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -993,6 +1122,7 @@ function ManagementEventsPage() {
                 value={formData.category}
                 onChange={(e) => handleFieldChange('category', e.target.value)}
               >
+                <option value="">Sélectionner une catégorie</option>
                 {categoryOptions.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.label}
@@ -1102,7 +1232,7 @@ function ManagementEventsPage() {
         </div>
       )}
 
-      {/* Dialogue : Supprimer cet événement ? (Figma 2:62067) */}
+      {/* Dialogue : Supprimer ou Annuler cet événement ? (Figma 2:62067) */}
       {deleteModalEvent && (
         <div
           className="management-modal-backdrop"
@@ -1112,7 +1242,7 @@ function ManagementEventsPage() {
         >
           <form
             className="management-modal"
-            onSubmit={handleConfirmDeleteEvent}
+            onSubmit={handleConfirmDeleteOrCancelEvent}
             noValidate
             data-node-id="2:62067"
           >
@@ -1146,7 +1276,9 @@ function ManagementEventsPage() {
               className="management-modal__title"
               data-node-id="2:62074"
             >
-              Supprimer cet événement ?
+              {deleteModalAction === 'CANCEL'
+                ? 'Annuler cet événement ?'
+                : 'Supprimer cet événement ?'}
             </h2>
 
             <p className="management-modal__identity" data-node-id="2:62075">
@@ -1154,8 +1286,9 @@ function ManagementEventsPage() {
             </p>
 
             <p className="management-modal__desc" data-node-id="2:62076">
-              L’événement sera retiré du catalogue et toutes les inscriptions
-              associées seront annulées.
+              {deleteModalAction === 'CANCEL'
+                ? 'L’événement passera au statut ANNULE et toutes les inscriptions actives associées seront annulées (l’historique reste conservé).'
+                : 'Cet événement ne possède aucune inscription et sera définitivement supprimé.'}
             </p>
 
             <label
@@ -1174,7 +1307,9 @@ function ManagementEventsPage() {
                 }}
               />
               <span data-node-id="2:62080">
-                Je comprends que cette suppression est définitive.
+                {deleteModalAction === 'CANCEL'
+                  ? 'Je confirme l’annulation de cet événement.'
+                  : 'Je comprends que cette suppression est définitive.'}
               </span>
             </label>
 
@@ -1188,9 +1323,14 @@ function ManagementEventsPage() {
               <button
                 type="submit"
                 className="management-modal__submit management-modal__submit--danger"
+                disabled={isSubmittingDelete}
                 data-node-id="2:62082"
               >
-                <span data-node-id="2:62083">Supprimer l’événement</span>
+                <span data-node-id="2:62083">
+                  {deleteModalAction === 'CANCEL'
+                    ? 'Annuler l’événement'
+                    : 'Supprimer l’événement'}
+                </span>
               </button>
               <button
                 type="button"
@@ -1198,7 +1338,7 @@ function ManagementEventsPage() {
                 onClick={handleCloseDeleteModal}
                 data-node-id="2:62084"
               >
-                <span data-node-id="2:62085">Annuler</span>
+                <span data-node-id="2:62085">Fermer</span>
               </button>
             </div>
           </form>

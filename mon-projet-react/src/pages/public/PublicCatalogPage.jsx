@@ -5,8 +5,8 @@ import AnnouncementCard from '../../components/AnnouncementCard';
 import {
   getEventCategories,
   getPublicAnnouncements,
-  getPublicEvents,
 } from '../../services/publicService';
+import { fetchPublicEvents } from '../../services/eventApiService';
 import searchIcon from '../../assets/icons/search.svg';
 import './PublicCatalogPage.css';
 
@@ -17,11 +17,27 @@ function PublicCatalogPage() {
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filteredEvents, setFilteredEvents] = useState([]);
+  const [isLoadingEvents, setIsLoadingEvents] = useState(true);
 
-  const filteredEvents = getPublicEvents({
-    category: selectedCategory,
-    search: searchQuery,
-  });
+  useEffect(() => {
+    let active = true;
+    fetchPublicEvents({
+      category: selectedCategory,
+      search: searchQuery,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.ok) {
+        setFilteredEvents(result.events);
+      }
+      setIsLoadingEvents(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedCategory, searchQuery]);
 
   useEffect(() => {
     if (location.hash === '#annonces') {
@@ -112,9 +128,11 @@ function PublicCatalogPage() {
         </div>
 
         <p className="catalog-events-note">
-          {filteredEvents.length} événement
-          {filteredEvents.length > 1 ? 's' : ''} à venir · Les inscriptions sont
-          réservées aux membres actifs.
+          {isLoadingEvents
+            ? 'Chargement des événements à venir…'
+            : `${filteredEvents.length} événement${
+                filteredEvents.length > 1 ? 's' : ''
+              } à venir · Les inscriptions sont réservées aux membres actifs.`}
         </p>
 
         {/* Section 2 : Fil des annonces (2:58053 & 2:58170) */}

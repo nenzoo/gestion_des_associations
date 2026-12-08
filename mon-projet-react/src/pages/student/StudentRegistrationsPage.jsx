@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import EventCard from '../../components/EventCard';
+import { STUDENT_REGISTRATION_LABELS } from '../../data/studentMockData';
 import {
-  cancelEventRegistration,
-  getStudentRegistrationsOverview,
-  registerForEvent,
-} from '../../services/studentService';
+  cancelRegistrationApi,
+  fetchStudentRegistrations,
+  registerForEventApi,
+} from '../../services/eventApiService';
 import infoIcon from '../../assets/icons/info.svg';
 import plusIcon from '../../assets/icons/plus.svg';
 import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
@@ -21,41 +22,78 @@ function formatConfirmedSubtitle(count) {
 }
 
 function StudentRegistrationsPage() {
-  const [overview, setOverview] = useState(() =>
-    getStudentRegistrationsOverview()
-  );
+  const [overview, setOverview] = useState({
+    confirmedCount: 0,
+    confirmedEvents: [],
+    suggestedEvents: [],
+    labels: { ...STUDENT_REGISTRATION_LABELS },
+  });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isMutating, setIsMutating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
-  const refreshOverview = () => {
-    setOverview(getStudentRegistrationsOverview());
-  };
+  useEffect(() => {
+    let active = true;
+    fetchStudentRegistrations().then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.ok) {
+        setOverview({
+          confirmedCount: result.confirmedCount,
+          confirmedEvents: result.confirmedEvents,
+          suggestedEvents: result.suggestedEvents,
+          labels: result.labels,
+        });
+      } else {
+        setErrorMessage(
+          result.error || 'Impossible de charger tes inscriptions.'
+        );
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
-  const handleCancelRegistration = (event) => {
+  const handleCancelRegistration = async (event) => {
+    if (isMutating) {
+      return;
+    }
     setFeedbackMessage('');
     setErrorMessage('');
+    setIsMutating(true);
 
-    const result = cancelEventRegistration(event.id);
+    const result = await cancelRegistrationApi(event.id);
+    setIsMutating(false);
     if (!result.ok) {
       setErrorMessage(result.error);
       return;
     }
 
-    refreshOverview();
+    setReloadKey((k) => k + 1);
     setFeedbackMessage(result.message);
   };
 
-  const handleRegister = (eventId) => {
+  const handleRegister = async (eventId) => {
+    if (isMutating) {
+      return;
+    }
     setFeedbackMessage('');
     setErrorMessage('');
+    setIsMutating(true);
 
-    const result = registerForEvent(eventId);
+    const result = await registerForEventApi(eventId);
+    setIsMutating(false);
     if (!result.ok) {
       setErrorMessage(result.error);
       return;
     }
 
-    refreshOverview();
+    setReloadKey((k) => k + 1);
     setFeedbackMessage(result.message);
   };
 
@@ -115,7 +153,13 @@ function StudentRegistrationsPage() {
       )}
 
       {/* Grille des inscriptions confirmées (2:59023 Bureau / 2:59104 Mobile) */}
-      {confirmedEvents.length > 0 ? (
+      {isLoading ? (
+        <div className="student-placeholder-card">
+          <h2 className="student-placeholder-card__title">
+            Chargement de tes inscriptions…
+          </h2>
+        </div>
+      ) : confirmedEvents.length > 0 ? (
         <div className="student-registrations-grid" data-node-id="2:59023">
           {confirmedEvents.map((event) => {
             const isCancelled = Boolean(event.isCancelled);
