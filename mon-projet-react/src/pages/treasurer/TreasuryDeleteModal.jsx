@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { TRANSACTION_TYPES } from '../../data/treasuryMockData';
 import {
-  deleteTreasuryTransaction,
-  formatTreasuryCurrency,
-} from '../../services/treasuryService';
+  deleteTreasuryOperationApi,
+  formatCentsToFrenchCurrency,
+} from '../../services/treasuryApiService';
 
 function CloseModalIcon() {
   return (
@@ -48,16 +48,20 @@ function TriangleAlertModalIcon() {
 }
 
 function computeBalanceAfterDeletion(summary, transaction) {
-  const currentBalance = Number(summary?.availableBalance) || 0;
-  const amount = Number(transaction?.amount) || 0;
-  const nextBalance =
+  const currentBalanceCents = Number.isSafeInteger(summary?.availableBalanceCents)
+    ? summary.availableBalanceCents
+    : 0;
+  const amountCents = Number.isSafeInteger(transaction?.amountCents)
+    ? transaction.amountCents
+    : 0;
+  const nextBalanceCents =
     transaction?.type === TRANSACTION_TYPES.INCOME
-      ? Math.round((currentBalance - amount) * 100) / 100
-      : Math.round((currentBalance + amount) * 100) / 100;
+      ? currentBalanceCents - amountCents
+      : currentBalanceCents + amountCents;
 
   return {
-    nextBalance,
-    nextBalanceText: formatTreasuryCurrency(nextBalance, { fractionDigits: 2 }),
+    nextBalanceCents,
+    nextBalanceText: formatCentsToFrenchCurrency(nextBalanceCents),
   };
 }
 
@@ -128,7 +132,7 @@ function TreasuryDeleteModal({
   const isIncome = transaction.type === TRANSACTION_TYPES.INCOME;
   const { nextBalanceText } = computeBalanceAfterDeletion(summary, transaction);
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (isSubmitting) {
       return;
     }
@@ -136,17 +140,13 @@ function TreasuryDeleteModal({
     setErrorState(null);
     setIsSubmitting(true);
 
-    const result = deleteTreasuryTransaction(transaction.id);
+    const result = await deleteTreasuryOperationApi(transaction.id);
     if (!result || !result.ok) {
-      const isCritical =
-        result?.code === 'ROLLBACK_FAILED' ||
-        result?.consistencyCompromised === true;
       const message =
-        result?.error ||
-        'Impossible de supprimer la transaction dans le stockage local.';
-      setErrorState({ message, critical: isCritical });
-      if (isCritical && typeof onCriticalError === 'function') {
-        onCriticalError({ message, critical: true });
+        result?.error || 'Impossible de supprimer cette transaction.';
+      setErrorState({ message, critical: false });
+      if (result?.status === 403 && typeof onCriticalError === 'function') {
+        onCriticalError({ message, critical: false });
       }
       setIsSubmitting(false);
       return;

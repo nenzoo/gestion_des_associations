@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { TRANSACTION_TYPES } from '../../data/treasuryMockData';
 import {
-  createTreasuryTransaction,
-  formatTreasuryCurrency,
-  parseAndValidateTreasuryAmount,
-  updateTreasuryTransaction,
-} from '../../services/treasuryService';
+  createTreasuryOperationApi,
+  formatCentsToFrenchCurrency,
+  formatCentsToInputString,
+  parseAndValidateAmountCents,
+  updateTreasuryOperationApi,
+} from '../../services/treasuryApiService';
 
 const MAX_RECEIPT_SIZE_BYTES = 5 * 1024 * 1024; // 5 Mo
-const DEFAULT_TRANSACTION_DATE_ISO = '2026-11-08';
+
+function getTodayIsoDate() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 function CloseModalIcon() {
   return (
@@ -52,38 +58,6 @@ function InfoForecastIcon() {
   );
 }
 
-function formatInitialAmountInput(amount) {
-  const numeric = Number(amount);
-  if (!Number.isFinite(numeric) || numeric <= 0) {
-    return '';
-  }
-  return numeric.toFixed(2).replace('.', ',');
-}
-
-function validateReceiptFile(file) {
-  if (!file) {
-    return { ok: false, error: 'Aucun fichier sélectionné.' };
-  }
-  const fileName = String(file.name || '').trim();
-  const fileType = String(file.type || '').trim().toLowerCase();
-  const isPdfExt = /\.pdf$/i.test(fileName);
-  const hasIncompatibleMime =
-    fileType !== '' && fileType !== 'application/pdf';
-  if (!isPdfExt || hasIncompatibleMime) {
-    return {
-      ok: false,
-      error: 'Seuls les fichiers au format PDF (.pdf) sont acceptés.',
-    };
-  }
-  if (Number(file.size) > MAX_RECEIPT_SIZE_BYTES) {
-    return {
-      ok: false,
-      error: 'Le fichier PDF dépasse la taille maximale autorisée de 5 Mo.',
-    };
-  }
-  return { ok: true, fileName };
-}
-
 function computeTransactionForecast({
   mode,
   initialTransaction,
@@ -91,22 +65,28 @@ function computeTransactionForecast({
   type,
   rawAmount,
 }) {
-  const baseIncome = Number(summary?.totalIncome) || 0;
-  const baseExpense = Number(summary?.totalExpense) || 0;
+  const baseIncomeCents = Number.isSafeInteger(summary?.totalIncomeCents)
+    ? summary.totalIncomeCents
+    : 0;
+  const baseExpenseCents = Number.isSafeInteger(summary?.totalExpenseCents)
+    ? summary.totalExpenseCents
+    : 0;
 
-  let adjustedIncome = baseIncome;
-  let adjustedExpense = baseExpense;
+  let adjustedIncomeCents = baseIncomeCents;
+  let adjustedExpenseCents = baseExpenseCents;
 
   if (mode === 'edit' && initialTransaction) {
-    const oldAmount = Number(initialTransaction.amount) || 0;
+    const oldAmountCents = Number.isSafeInteger(initialTransaction.amountCents)
+      ? initialTransaction.amountCents
+      : 0;
     if (initialTransaction.type === TRANSACTION_TYPES.INCOME) {
-      adjustedIncome = Math.round((adjustedIncome - oldAmount) * 100) / 100;
+      adjustedIncomeCents -= oldAmountCents;
     } else {
-      adjustedExpense = Math.round((adjustedExpense - oldAmount) * 100) / 100;
+      adjustedExpenseCents -= oldAmountCents;
     }
   }
 
-  const parsed = parseAndValidateTreasuryAmount(rawAmount);
+  const parsed = parseAndValidateAmountCents(rawAmount);
   if (!parsed.ok) {
     return {
       valid: false,
@@ -114,26 +94,23 @@ function computeTransactionForecast({
     };
   }
 
-  const nextIncome =
+  const nextIncomeCents =
     type === TRANSACTION_TYPES.INCOME
-      ? Math.round((adjustedIncome + parsed.amount) * 100) / 100
-      : adjustedIncome;
-  const nextExpense =
+      ? adjustedIncomeCents + parsed.cents
+      : adjustedIncomeCents;
+  const nextExpenseCents =
     type === TRANSACTION_TYPES.EXPENSE
-      ? Math.round((adjustedExpense + parsed.amount) * 100) / 100
-      : adjustedExpense;
-  const nextBalance = Math.round((nextIncome - nextExpense) * 100) / 100;
+      ? adjustedExpenseCents + parsed.cents
+      : adjustedExpenseCents;
+  const nextBalanceCents = nextIncomeCents - nextExpenseCents;
 
-  const incomeText = formatTreasuryCurrency(nextIncome, { fractionDigits: 2 });
-  const expenseText = formatTreasuryCurrency(nextExpense, { fractionDigits: 2 });
-  const balanceText = formatTreasuryCurrency(nextBalance, { fractionDigits: 2 });
+  const incomeText = formatCentsToFrenchCurrency(nextIncomeCents);
+  const expenseText = formatCentsToFrenchCurrency(nextExpenseCents);
+  const balanceText = formatCentsToFrenchCurrency(nextBalanceCents);
 
   if (mode === 'edit') {
     return {
       valid: true,
-      nextIncome,
-      nextExpense,
-      nextBalance,
       text: `Après modification : recettes ${incomeText} · dépenses ${expenseText} · Solde prévisionnel ${balanceText}.`,
     };
   }
@@ -141,18 +118,12 @@ function computeTransactionForecast({
   if (type === TRANSACTION_TYPES.INCOME) {
     return {
       valid: true,
-      nextIncome,
-      nextExpense,
-      nextBalance,
       text: `Après ajout : recettes ${incomeText} · Solde prévisionnel ${balanceText}.`,
     };
   }
 
   return {
     valid: true,
-    nextIncome,
-    nextExpense,
-    nextBalance,
     text: `Après ajout : dépenses ${expenseText} · Solde prévisionnel ${balanceText}.`,
   };
 }
@@ -177,12 +148,12 @@ function TreasuryTransactionModal({
     isEditMode ? initialTransaction.label || '' : ''
   );
   const [amount, setAmount] = useState(
-    isEditMode ? formatInitialAmountInput(initialTransaction.amount) : ''
+    isEditMode ? formatCentsToInputString(initialTransaction.amountCents) : ''
   );
   const [dateIso, setDateIso] = useState(
     isEditMode
-      ? initialTransaction.dateIso || DEFAULT_TRANSACTION_DATE_ISO
-      : DEFAULT_TRANSACTION_DATE_ISO
+      ? initialTransaction.dateIso || getTodayIsoDate()
+      : getTodayIsoDate()
   );
   const [category, setCategory] = useState(
     isEditMode
@@ -263,11 +234,25 @@ function TreasuryTransactionModal({
     if (!selectedFile) {
       return;
     }
-    const validation = validateReceiptFile(selectedFile);
-    if (!validation.ok) {
+    const fileName = String(selectedFile.name || '').trim();
+    const fileType = String(selectedFile.type || '').trim().toLowerCase();
+    const isPdfExt = /\.pdf$/i.test(fileName);
+    const hasIncompatibleMime =
+      fileType !== '' && fileType !== 'application/pdf';
+    if (!isPdfExt || hasIncompatibleMime) {
       setFieldErrors((prev) => ({
         ...prev,
-        receipt: validation.error,
+        receipt: 'Seuls les fichiers au format PDF (.pdf) sont acceptés.',
+      }));
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return;
+    }
+    if (Number(selectedFile.size) > MAX_RECEIPT_SIZE_BYTES) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        receipt: 'Le fichier PDF dépasse la taille maximale autorisée de 5 Mo.',
       }));
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -276,7 +261,7 @@ function TreasuryTransactionModal({
     }
 
     clearFieldError('receipt');
-    setReceipt(validation.fileName);
+    setReceipt(fileName);
   };
 
   const handleRemoveReceipt = () => {
@@ -295,7 +280,7 @@ function TreasuryTransactionModal({
     rawAmount: amount,
   });
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting) {
       return;
@@ -316,26 +301,18 @@ function TreasuryTransactionModal({
     };
 
     const result = isEditMode
-      ? updateTreasuryTransaction(initialTransaction.id, payload)
-      : createTreasuryTransaction(payload);
+      ? await updateTreasuryOperationApi(initialTransaction.id, payload)
+      : await createTreasuryOperationApi(payload);
 
     if (!result || !result.ok) {
-      const isCritical =
-        result?.code === 'ROLLBACK_FAILED' ||
-        result?.consistencyCompromised === true;
-
-      if (result?.field && result.field !== 'form') {
-        setFieldErrors((prev) => ({
-          ...prev,
-          [result.field]: result.error,
-        }));
+      if (result?.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
+        setFieldErrors(result.fieldErrors);
       } else {
         const message =
-          result?.error ||
-          'Impossible d’enregistrer la transaction dans le stockage local.';
-        setSubmitError({ message, critical: isCritical });
-        if (isCritical && typeof onCriticalError === 'function') {
-          onCriticalError({ message, critical: true });
+          result?.error || 'Impossible d’enregistrer cette transaction.';
+        setSubmitError({ message, critical: false });
+        if (result?.status === 403 && typeof onCriticalError === 'function') {
+          onCriticalError({ message, critical: false });
         }
       }
       setIsSubmitting(false);

@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import EventCard from '../../components/EventCard';
 import AnnouncementCard from '../../components/AnnouncementCard';
-import {
-  getStudentAnnouncements,
-  getStudentEventCategories,
-} from '../../services/studentService';
+import { getStudentEventCategories } from '../../services/studentService';
 import {
   cancelRegistrationApi,
   fetchPublicEvents,
   registerForEventApi,
 } from '../../services/eventApiService';
+import { fetchPublicAnnouncements } from '../../services/announcementApiService';
 import searchIcon from '../../assets/icons/search.svg';
 import plusIcon from '../../assets/icons/plus.svg';
 import infoIcon from '../../assets/icons/info.svg';
@@ -18,16 +16,28 @@ import './StudentPages.css';
 
 function StudentEventsPage() {
   const categories = getStudentEventCategories();
-  const announcements = getStudentAnnouncements();
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [filteredEvents, setFilteredEvents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMutating, setIsMutating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicAnnouncements().then((result) => {
+      if (active && result.ok) {
+        setAnnouncements(result.announcements);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;

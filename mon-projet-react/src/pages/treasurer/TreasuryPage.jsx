@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { TRANSACTION_TYPES } from '../../data/treasuryMockData';
+import { ROLES } from '../../data/authMockData';
+import { useAuth } from '../../context/AuthContext';
 import {
-  exportTreasuryTransactionsCsv,
-  getTreasuryOverview,
-} from '../../services/treasuryService';
+  buildTreasuryCsv,
+  fetchTreasuryOverview,
+} from '../../services/treasuryApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import downloadIcon from '../../assets/icons/download.svg';
 import TreasuryTransactionModal from './TreasuryTransactionModal';
@@ -124,35 +126,50 @@ function formatTransactionsCountLabel(filteredCount, academicYearLabel) {
 }
 
 function TreasuryPage() {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [periodFilter, setPeriodFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorBanner, setErrorBanner] = useState(null);
   const [transactionModal, setTransactionModal] = useState(null);
   const [deleteModalTransaction, setDeleteModalTransaction] = useState(null);
-  const [, setVersion] = useState(0);
+  const [overview, setOverview] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const canEdit = user?.role === ROLES.TRESORIER;
+  const isReadOnly = user?.role === ROLES.PRESIDENT;
 
   useEffect(() => {
-    const handleSync = () => {
-      setVersion((v) => v + 1);
-    };
-    window.addEventListener('clubmanager:management-updated', handleSync);
-    window.addEventListener('clubmanager:user-updated', handleSync);
-    window.addEventListener('storage', handleSync);
+    let active = true;
+    fetchTreasuryOverview({
+      search: searchQuery,
+      typeFilter,
+      period: periodFilter,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.ok) {
+        setOverview(result);
+        setLoadError(null);
+      } else {
+        setLoadError(
+          result.error ||
+            'Accès refusé aux données financières de l’association.'
+        );
+      }
+      setIsLoading(false);
+    });
     return () => {
-      window.removeEventListener('clubmanager:management-updated', handleSync);
-      window.removeEventListener('clubmanager:user-updated', handleSync);
-      window.removeEventListener('storage', handleSync);
+      active = false;
     };
-  }, []);
+  }, [searchQuery, typeFilter, periodFilter, reloadKey]);
 
-  const overview = getTreasuryOverview({
-    search: searchQuery,
-    typeFilter,
-  });
-
-  if (!overview.ok) {
+  if (loadError && !overview) {
     return (
       <section
         className="treasury-page"
@@ -160,17 +177,28 @@ function TreasuryPage() {
         aria-label="Accès trésorerie refusé"
       >
         <div className="treasury-error-banner" role="alert">
-          <span>
-            {overview.error ||
-              'Accès refusé aux données financières de l’association.'}
-          </span>
+          <span>{loadError}</span>
         </div>
       </section>
     );
   }
 
-  const canEdit = Boolean(overview.canEdit);
-  const isReadOnly = Boolean(overview.isReadOnly);
+  if (isLoading || !overview) {
+    return (
+      <section
+        className="treasury-page"
+        data-treasury-mode={canEdit ? 'edit' : 'readonly'}
+        aria-label="Chargement de la trésorerie"
+      >
+        <div className="treasury-empty-state" role="status">
+          <p className="treasury-empty-state__title">
+            Chargement de la trésorerie…
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   const transactions = overview.transactions || [];
   const totalPages = Math.max(1, Math.ceil(transactions.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -182,7 +210,9 @@ function TreasuryPage() {
   const pageNumbers = Array.from({ length: totalPages }, (_, idx) => idx + 1);
 
   const hasActiveFilters =
-    Boolean(searchQuery.trim()) || typeFilter !== 'ALL';
+    Boolean(searchQuery.trim()) ||
+    typeFilter !== 'ALL' ||
+    periodFilter !== 'ALL';
 
   const handleSearchChange = (event) => {
     setSearchQuery(event.target.value);
@@ -194,9 +224,15 @@ function TreasuryPage() {
     setCurrentPage(1);
   };
 
+  const handlePeriodFilterChange = (event) => {
+    setPeriodFilter(event.target.value);
+    setCurrentPage(1);
+  };
+
   const handleResetFilters = () => {
     setSearchQuery('');
     setTypeFilter('ALL');
+    setPeriodFilter('ALL');
     setCurrentPage(1);
   };
 
@@ -228,7 +264,7 @@ function TreasuryPage() {
     setTransactionModal(null);
     setErrorBanner(null);
     setFeedbackMessage(result.message || 'Transaction enregistrée.');
-    setVersion((v) => v + 1);
+    setReloadKey((k) => k + 1);
   };
 
   const handleDeleteSuccess = (result) => {
@@ -241,7 +277,7 @@ function TreasuryPage() {
     setErrorBanner(null);
     setFeedbackMessage(result.message || 'Transaction supprimée.');
     setCurrentPage((prev) => Math.min(prev, nextTotalPages));
-    setVersion((v) => v + 1);
+    setReloadKey((k) => k + 1);
   };
 
   const handleCriticalError = (criticalError) => {
@@ -252,10 +288,7 @@ function TreasuryPage() {
     setErrorBanner(null);
     setFeedbackMessage('');
 
-    const csvContent = exportTreasuryTransactionsCsv({
-      search: searchQuery,
-      typeFilter,
-    });
+    const csvContent = buildTreasuryCsv(transactions);
     if (!csvContent) {
       setErrorBanner({
         message: 'Impossible d’exporter les transactions au format CSV.',
@@ -527,36 +560,42 @@ function TreasuryPage() {
           className="treasury-chart-bars"
           data-node-id={canEdit ? '2:60858' : '2:61247'}
         >
-          {overview.monthlyChart.map((month) => (
-            <div key={month.key} className="treasury-chart-month">
-              <div className="treasury-chart-month__values">
-                <div className="treasury-chart-bar-col">
-                  <span className="treasury-chart-bar-col__value treasury-chart-bar-col__value--income">
-                    {month.incomeText}
-                  </span>
-                  <div
-                    className="treasury-chart-bar treasury-chart-bar--income"
-                    style={{ height: `${month.incomeHeightPx}px` }}
-                    role="img"
-                    aria-label={`${month.label} — Recettes : ${month.incomeText}`}
-                  />
-                </div>
+          {overview.monthlyChart.length === 0 ? (
+            <p className="treasury-chart-card__note">
+              Aucune donnée mensuelle enregistrée pour le moment.
+            </p>
+          ) : (
+            overview.monthlyChart.map((month) => (
+              <div key={month.key} className="treasury-chart-month">
+                <div className="treasury-chart-month__values">
+                  <div className="treasury-chart-bar-col">
+                    <span className="treasury-chart-bar-col__value treasury-chart-bar-col__value--income">
+                      {month.incomeText}
+                    </span>
+                    <div
+                      className="treasury-chart-bar treasury-chart-bar--income"
+                      style={{ height: `${month.incomeHeightPx}px` }}
+                      role="img"
+                      aria-label={`${month.label} — Recettes : ${month.incomeText}`}
+                    />
+                  </div>
 
-                <div className="treasury-chart-bar-col">
-                  <span className="treasury-chart-bar-col__value treasury-chart-bar-col__value--expense">
-                    {month.expenseText}
-                  </span>
-                  <div
-                    className="treasury-chart-bar treasury-chart-bar--expense"
-                    style={{ height: `${month.expenseHeightPx}px` }}
-                    role="img"
-                    aria-label={`${month.label} — Dépenses : ${month.expenseText}`}
-                  />
+                  <div className="treasury-chart-bar-col">
+                    <span className="treasury-chart-bar-col__value treasury-chart-bar-col__value--expense">
+                      {month.expenseText}
+                    </span>
+                    <div
+                      className="treasury-chart-bar treasury-chart-bar--expense"
+                      style={{ height: `${month.expenseHeightPx}px` }}
+                      role="img"
+                      aria-label={`${month.label} — Dépenses : ${month.expenseText}`}
+                    />
+                  </div>
                 </div>
+                <span className="treasury-chart-month__label">{month.label}</span>
               </div>
-              <span className="treasury-chart-month__label">{month.label}</span>
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
         <p
@@ -624,6 +663,22 @@ function TreasuryPage() {
           <option value={TRANSACTION_TYPES.INCOME}>Recettes uniquement</option>
           <option value={TRANSACTION_TYPES.EXPENSE}>Dépenses uniquement</option>
         </select>
+
+        {overview.periods.length > 0 && (
+          <select
+            className="management-filter-select treasury-type-filter"
+            value={periodFilter}
+            onChange={handlePeriodFilterChange}
+            aria-label="Filtrer par période"
+          >
+            <option value="ALL">Toutes les périodes</option>
+            {overview.periods.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* 7. Tableau Bureau / Cartes Mobile ou États vides */}

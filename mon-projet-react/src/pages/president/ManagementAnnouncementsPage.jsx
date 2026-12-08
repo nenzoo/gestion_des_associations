@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  getManagedAnnouncementsView,
-  createManagedAnnouncement,
-  updateManagedAnnouncement,
-  deleteManagedAnnouncement,
-} from '../../services/managementService';
+  ANNOUNCEMENT_CATEGORIES,
+  fetchPublicAnnouncements,
+  createAnnouncementApi,
+  updateAnnouncementApi,
+  deleteAnnouncementApi,
+} from '../../services/announcementApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import './ManagementPages.css';
 
@@ -71,14 +72,6 @@ function CloseModalIcon() {
   );
 }
 
-const ANNOUNCEMENT_CATEGORIES = [
-  'Vie associative',
-  'Permanence',
-  'Solidarité',
-  'Événements',
-  'Campus',
-];
-
 const DEFAULT_ANNOUNCEMENT_FORM = {
   title: '',
   category: 'Vie associative',
@@ -88,7 +81,12 @@ const DEFAULT_ANNOUNCEMENT_FORM = {
 function ManagementAnnouncementsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [, setVersion] = useState(0);
+  const [announcements, setAnnouncements] = useState([]);
+  const [totalPublishedCount, setTotalPublishedCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   // État de l'éditeur (Création / Modification — Figma 2:62253)
   const [editorMode, setEditorMode] = useState(null); // 'CREATE' | 'EDIT' | null
@@ -103,24 +101,31 @@ function ManagementAnnouncementsPage() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
   useEffect(() => {
-    const handleSync = () => {
-      setVersion((v) => v + 1);
-    };
-    window.addEventListener('clubmanager:management-updated', handleSync);
-    window.addEventListener('clubmanager:user-updated', handleSync);
+    let active = true;
+    fetchPublicAnnouncements({
+      search: searchQuery,
+      category: categoryFilter,
+    }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.ok) {
+        setAnnouncements(result.announcements);
+        if (!searchQuery.trim() && categoryFilter === 'ALL') {
+          setTotalPublishedCount(result.totalCount);
+        }
+        setLoadError('');
+      } else {
+        setLoadError(result.error || 'Impossible de charger les annonces.');
+      }
+      setIsLoading(false);
+    });
     return () => {
-      window.removeEventListener('clubmanager:management-updated', handleSync);
-      window.removeEventListener('clubmanager:user-updated', handleSync);
+      active = false;
     };
-  }, []);
+  }, [searchQuery, categoryFilter, reloadKey]);
 
-  const view = getManagedAnnouncementsView({
-    search: searchQuery,
-  });
-
-  const visibleAnnouncements = view.announcements.filter((ann) =>
-    categoryFilter === 'ALL' ? true : ann.category === categoryFilter
-  );
+  const visibleAnnouncements = announcements;
 
   const handleOpenCreateModal = () => {
     setEditorMode('CREATE');
@@ -156,8 +161,11 @@ function ManagementAnnouncementsPage() {
     }
   };
 
-  const handleSubmitAnnouncementForm = (event) => {
+  const handleSubmitAnnouncementForm = async (event) => {
     event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
 
     const payload = {
       title: formData.title,
@@ -165,20 +173,28 @@ function ManagementAnnouncementsPage() {
       content: formData.content,
     };
 
+    setIsSubmitting(true);
+    setEditorError('');
+
     if (editorMode === 'CREATE') {
-      const result = createManagedAnnouncement(payload);
+      const result = await createAnnouncementApi(payload);
+      setIsSubmitting(false);
       if (!result.ok) {
         setEditorError(result.error || 'Impossible de publier cette annonce.');
         return;
       }
       setFeedbackMessage(result.message);
       handleCloseEditorModal();
-      setVersion((v) => v + 1);
+      setReloadKey((k) => k + 1);
       return;
     }
 
     if (editorMode === 'EDIT' && editingAnnouncement) {
-      const result = updateManagedAnnouncement(editingAnnouncement.id, payload);
+      const result = await updateAnnouncementApi(
+        editingAnnouncement.id,
+        payload
+      );
+      setIsSubmitting(false);
       if (!result.ok) {
         setEditorError(
           result.error || 'Impossible d’enregistrer les modifications.'
@@ -187,8 +203,11 @@ function ManagementAnnouncementsPage() {
       }
       setFeedbackMessage(result.message);
       handleCloseEditorModal();
-      setVersion((v) => v + 1);
+      setReloadKey((k) => k + 1);
+      return;
     }
+
+    setIsSubmitting(false);
   };
 
   const handleOpenDeleteModal = (ann) => {
@@ -201,19 +220,22 @@ function ManagementAnnouncementsPage() {
     setDeleteError('');
   };
 
-  const handleConfirmDeleteAnnouncement = (event) => {
+  const handleConfirmDeleteAnnouncement = async (event) => {
     event.preventDefault();
-    if (!deleteModalAnnouncement) {
+    if (!deleteModalAnnouncement || isSubmitting) {
       return;
     }
-    const result = deleteManagedAnnouncement(deleteModalAnnouncement.id);
+    setIsSubmitting(true);
+    setDeleteError('');
+    const result = await deleteAnnouncementApi(deleteModalAnnouncement.id);
+    setIsSubmitting(false);
     if (!result.ok) {
       setDeleteError(result.error || 'Impossible de supprimer cette annonce.');
       return;
     }
     setFeedbackMessage(result.message);
     handleCloseDeleteModal();
-    setVersion((v) => v + 1);
+    setReloadKey((k) => k + 1);
   };
 
   return (
@@ -297,7 +319,7 @@ function ManagementAnnouncementsPage() {
           data-node-id="2:60614"
         >
           <option value="ALL">
-            Publiées · {view.totalPublishedCount}  ⌄
+            Publiées · {totalPublishedCount}  ⌄
           </option>
           {ANNOUNCEMENT_CATEGORIES.map((category) => (
             <option key={category} value={category}>
@@ -309,7 +331,17 @@ function ManagementAnnouncementsPage() {
 
       {/* 3. Liste des cartes d'annonces (2:60616 Bureau / 2:60709 Mobile) */}
       <div className="management-announcements-list" data-node-id="2:60616">
-        {visibleAnnouncements.length === 0 ? (
+        {loadError ? (
+          <div className="management-announcement-card" role="alert">
+            <p className="management-modal__error">{loadError}</p>
+          </div>
+        ) : isLoading ? (
+          <div className="management-announcement-card">
+            <p className="management-table__secondary-text">
+              Chargement des annonces…
+            </p>
+          </div>
+        ) : visibleAnnouncements.length === 0 ? (
           <div className="management-announcement-card">
             <p className="management-table__secondary-text">
               Aucune annonce publiée ne correspond à votre recherche.
@@ -553,9 +585,12 @@ function ManagementAnnouncementsPage() {
               <button
                 type="submit"
                 className="management-modal__submit management-modal__submit--accept"
+                disabled={isSubmitting}
               >
                 <span>
-                  {editorMode === 'CREATE'
+                  {isSubmitting
+                    ? 'Enregistrement…'
+                    : editorMode === 'CREATE'
                     ? 'Publier l’annonce'
                     : 'Enregistrer les modifications'}
                 </span>
@@ -638,9 +673,12 @@ function ManagementAnnouncementsPage() {
               <button
                 type="submit"
                 className="management-modal__submit management-modal__submit--danger"
+                disabled={isSubmitting}
                 data-node-id="2:62098"
               >
-                <span data-node-id="2:62099">Supprimer l’annonce</span>
+                <span data-node-id="2:62099">
+                  {isSubmitting ? 'Suppression…' : 'Supprimer l’annonce'}
+                </span>
               </button>
               <button
                 type="button"

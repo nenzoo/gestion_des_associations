@@ -2,23 +2,33 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import EventCard from '../../components/EventCard';
 import AnnouncementCard from '../../components/AnnouncementCard';
-import {
-  getEventCategories,
-  getPublicAnnouncements,
-} from '../../services/publicService';
+import { getEventCategories } from '../../services/publicService';
 import { fetchPublicEvents } from '../../services/eventApiService';
+import { fetchPublicAnnouncements } from '../../services/announcementApiService';
 import searchIcon from '../../assets/icons/search.svg';
 import './PublicCatalogPage.css';
 
 function PublicCatalogPage() {
   const location = useLocation();
   const categories = getEventCategories();
-  const announcements = getPublicAnnouncements();
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredEvents, setFilteredEvents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicAnnouncements().then((result) => {
+      if (active && result.ok) {
+        setAnnouncements(result.announcements);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;

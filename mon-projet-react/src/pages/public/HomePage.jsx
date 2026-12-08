@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import EventCard from '../../components/EventCard';
 import AnnouncementCard from '../../components/AnnouncementCard';
-import {
-  getAssociationStats,
-  getHomeAnnouncements,
-} from '../../services/publicService';
+import { getAssociationStats } from '../../services/publicService';
 import { fetchPublicEvents } from '../../services/eventApiService';
+import { fetchPublicAnnouncements } from '../../services/announcementApiService';
 import heroCampusImg from '../../assets/images/hero-campus.png';
 import arrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
 import heartIcon from '../../assets/icons/heart.svg';
@@ -14,9 +12,9 @@ import './HomePage.css';
 
 function HomePage() {
   const stats = getAssociationStats();
-  const announcements = getHomeAnnouncements();
 
   const [events, setEvents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
@@ -25,6 +23,11 @@ function HomePage() {
       if (active && result.ok) {
         setEvents(result.events);
         setActiveSlide(0);
+      }
+    });
+    fetchPublicAnnouncements({ limit: 2 }).then((result) => {
+      if (active && result.ok) {
+        setAnnouncements(result.announcements);
       }
     });
     return () => {

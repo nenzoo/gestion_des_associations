@@ -4,6 +4,7 @@ import { ROLES } from '../../data/authMockData';
 import { useAuth } from '../../context/AuthContext';
 import { getManagementDashboardOverview } from '../../services/managementService';
 import { fetchManagedEvents } from '../../services/eventApiService';
+import { fetchTreasuryOverview } from '../../services/treasuryApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import './ManagementPages.css';
 
@@ -131,7 +132,9 @@ function formatProcessRequestsButtonLabel(pendingCount) {
 function ManagementDashboardPage() {
   const location = useLocation();
   const { user } = useAuth();
+  const isPresident = user?.role === ROLES.PRESIDENT;
   const [liveUpcomingEvents, setLiveUpcomingEvents] = useState(null);
+  const [liveTreasurySummary, setLiveTreasurySummary] = useState(null);
   const [, setVersion] = useState(0);
 
   useEffect(() => {
@@ -143,12 +146,24 @@ function ManagementDashboardPage() {
         }
       });
     };
+    const loadTreasury = () => {
+      if (!isPresident) {
+        return;
+      }
+      fetchTreasuryOverview().then((res) => {
+        if (active && res.ok) {
+          setLiveTreasurySummary(res.summary);
+        }
+      });
+    };
 
     loadEvents();
+    loadTreasury();
 
     const handleSync = () => {
       setVersion((v) => v + 1);
       loadEvents();
+      loadTreasury();
     };
     window.addEventListener('clubmanager:management-updated', handleSync);
     window.addEventListener('clubmanager:user-updated', handleSync);
@@ -157,7 +172,7 @@ function ManagementDashboardPage() {
       window.removeEventListener('clubmanager:management-updated', handleSync);
       window.removeEventListener('clubmanager:user-updated', handleSync);
     };
-  }, []);
+  }, [isPresident]);
 
   const baseOverview = getManagementDashboardOverview();
   const upcomingMeetings = liveUpcomingEvents ?? baseOverview.upcomingMeetings;
@@ -175,9 +190,16 @@ function ManagementDashboardPage() {
         totalUpcomingRegistrations <= 1
           ? `${totalUpcomingRegistrations} inscription confirmée`
           : `${totalUpcomingRegistrations} inscriptions confirmées`,
+      treasuryBalanceText: isPresident
+        ? liveTreasurySummary?.dashboardBalanceText ??
+          baseOverview.kpis.treasuryBalanceText
+        : null,
+      treasuryNoteText: isPresident
+        ? liveTreasurySummary?.balanceNoteText ??
+          baseOverview.kpis.treasuryNoteText
+        : null,
     },
   };
-  const isPresident = user?.role === ROLES.PRESIDENT;
 
   // Conserver les chemins existants dans AppRoutes.jsx (/president/* ou /secretaire/*, ou /presidente/* si appelé via cet alias)
   const basePath = location.pathname.startsWith('/secretaire')
