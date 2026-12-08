@@ -69,16 +69,20 @@ class AnnonceApiTest extends TestCase
             ->assertJsonPath('annonces.2.id', $ancienne->id)
             ->assertJsonPath('annonces.0.auteur.nom_complet', 'Prenom NomPRESIDENT');
 
-        // Filtre par catégorie
+        // Filtre par catégorie : total_published_count reste le total global publié
         $this->getJson('/api/annonces?categorie=Solidarit%C3%A9')
             ->assertOk()
             ->assertJsonCount(1, 'annonces')
+            ->assertJsonPath('total_count', 1)
+            ->assertJsonPath('total_published_count', 3)
             ->assertJsonPath('annonces.0.id', $memeDateA->id);
 
         // Filtre par recherche
         $this->getJson('/api/annonces?search=assembl%C3%A9e')
             ->assertOk()
             ->assertJsonCount(1, 'annonces')
+            ->assertJsonPath('total_count', 1)
+            ->assertJsonPath('total_published_count', 3)
             ->assertJsonPath('annonces.0.id', $memeDateB->id);
 
         // Limite explicite (ex: HomePage limit=2)

@@ -46,6 +46,11 @@ class AnnonceService
         return $query->get();
     }
 
+    public function countAll(): int
+    {
+        return Annonce::query()->count();
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */

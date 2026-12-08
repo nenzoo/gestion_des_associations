@@ -111,9 +111,7 @@ function ManagementAnnouncementsPage() {
       }
       if (result.ok) {
         setAnnouncements(result.announcements);
-        if (!searchQuery.trim() && categoryFilter === 'ALL') {
-          setTotalPublishedCount(result.totalCount);
-        }
+        setTotalPublishedCount(result.totalPublishedCount);
         setLoadError('');
       } else {
         setLoadError(result.error || 'Impossible de charger les annonces.');

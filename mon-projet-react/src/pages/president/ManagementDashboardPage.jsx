@@ -134,7 +134,10 @@ function ManagementDashboardPage() {
   const { user } = useAuth();
   const isPresident = user?.role === ROLES.PRESIDENT;
   const [liveUpcomingEvents, setLiveUpcomingEvents] = useState(null);
-  const [liveTreasurySummary, setLiveTreasurySummary] = useState(null);
+  const [treasuryState, setTreasuryState] = useState({
+    status: 'loading',
+    summary: null,
+  });
   const [, setVersion] = useState(0);
 
   useEffect(() => {
@@ -151,8 +154,19 @@ function ManagementDashboardPage() {
         return;
       }
       fetchTreasuryOverview().then((res) => {
-        if (active && res.ok) {
-          setLiveTreasurySummary(res.summary);
+        if (!active) {
+          return;
+        }
+        if (res.ok && res.summary) {
+          setTreasuryState({
+            status: 'success',
+            summary: res.summary,
+          });
+        } else {
+          setTreasuryState({
+            status: 'error',
+            summary: null,
+          });
         }
       });
     };
@@ -180,6 +194,22 @@ function ManagementDashboardPage() {
     (sum, evt) => sum + (Number(evt.registeredCount) || 0),
     0
   );
+
+  let treasuryBalanceText = null;
+  let treasuryNoteText = null;
+  if (isPresident) {
+    if (treasuryState.status === 'success' && treasuryState.summary) {
+      treasuryBalanceText = treasuryState.summary.dashboardBalanceText;
+      treasuryNoteText = treasuryState.summary.balanceNoteText;
+    } else if (treasuryState.status === 'error') {
+      treasuryBalanceText = '—';
+      treasuryNoteText = 'Solde indisponible pour le moment';
+    } else {
+      treasuryBalanceText = '…';
+      treasuryNoteText = 'Chargement du solde…';
+    }
+  }
+
   const overview = {
     ...baseOverview,
     upcomingMeetings,
@@ -190,14 +220,8 @@ function ManagementDashboardPage() {
         totalUpcomingRegistrations <= 1
           ? `${totalUpcomingRegistrations} inscription confirmée`
           : `${totalUpcomingRegistrations} inscriptions confirmées`,
-      treasuryBalanceText: isPresident
-        ? liveTreasurySummary?.dashboardBalanceText ??
-          baseOverview.kpis.treasuryBalanceText
-        : null,
-      treasuryNoteText: isPresident
-        ? liveTreasurySummary?.balanceNoteText ??
-          baseOverview.kpis.treasuryNoteText
-        : null,
+      treasuryBalanceText,
+      treasuryNoteText,
     },
   };
 

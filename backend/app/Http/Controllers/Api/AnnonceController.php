@@ -39,6 +39,7 @@ class AnnonceController extends Controller
             'annonces' => AnnonceResource::collection($annonces)->resolve($request),
             'categories' => Annonce::ALLOWED_CATEGORIES,
             'total_count' => $annonces->count(),
+            'total_published_count' => $this->annonceService->countAll(),
         ], 200);
     }
 

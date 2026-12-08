@@ -140,8 +140,10 @@ function TreasuryPage() {
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const canEdit = user?.role === ROLES.TRESORIER;
-  const isReadOnly = user?.role === ROLES.PRESIDENT;
+  const canEdit =
+    user?.role === ROLES.TREASURER || user?.roleCode === 'TRESORIER';
+  const isReadOnly =
+    user?.role === ROLES.PRESIDENT || user?.roleCode === 'PRESIDENT';
 
   useEffect(() => {
     let active = true;
@@ -159,7 +161,7 @@ function TreasuryPage() {
       } else {
         setLoadError(
           result.error ||
-            'Accès refusé aux données financières de l’association.'
+            'Impossible de charger ou d’actualiser les données de trésorerie.'
         );
       }
       setIsLoading(false);
@@ -430,19 +432,22 @@ function TreasuryPage() {
         </div>
       )}
 
-      {/* Bandeau d'erreur (y compris critique ROLLBACK_FAILED) */}
-      {errorBanner && (
+      {/* Bandeau d'erreur (rechargement échoué ou erreur d'action, sans effacer les données valides) */}
+      {(errorBanner || loadError) && (
         <div
           className={`treasury-error-banner ${
-            errorBanner.critical ? 'treasury-error-banner--critical' : ''
+            errorBanner?.critical ? 'treasury-error-banner--critical' : ''
           }`}
           role="alert"
         >
-          <span>{errorBanner.message}</span>
+          <span>{errorBanner ? errorBanner.message : loadError}</span>
           <button
             type="button"
             className="treasury-error-banner__close"
-            onClick={() => setErrorBanner(null)}
+            onClick={() => {
+              setErrorBanner(null);
+              setLoadError(null);
+            }}
             aria-label="Fermer le message d’erreur"
           >
             ✕

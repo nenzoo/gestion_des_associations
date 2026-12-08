@@ -80,6 +80,9 @@ export async function fetchPublicAnnouncements({
         ? data.categories
         : ANNOUNCEMENT_CATEGORIES,
       totalCount: Number(data.total_count ?? announcements.length),
+      totalPublishedCount: Number(
+        data.total_published_count ?? data.total_count ?? announcements.length
+      ),
     };
   } catch (error) {
     return extractApiError(error, 'Impossible de charger les annonces.');
