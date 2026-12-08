@@ -8,6 +8,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Annonce extends Model
 {
     /**
+     * @var list<string>
+     */
+    public const ALLOWED_CATEGORIES = [
+        'Vie associative',
+        'Permanence',
+        'Solidarité',
+        'Événements',
+        'Campus',
+    ];
+
+    /**
      * @var string
      */
     protected $table = 'annonces';
@@ -17,6 +28,7 @@ class Annonce extends Model
      */
     protected $fillable = [
         'titre',
+        'categorie',
         'contenu',
         'date_publication',
         'utilisateur_id',

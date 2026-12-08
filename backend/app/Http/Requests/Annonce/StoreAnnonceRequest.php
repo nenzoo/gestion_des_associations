@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Requests\Annonce;
+
+use App\Models\Annonce;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StoreAnnonceRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'titre' => is_string($this->input('titre')) ? trim($this->input('titre')) : $this->input('titre'),
+            'categorie' => is_string($this->input('categorie')) ? trim($this->input('categorie')) : $this->input('categorie'),
+            'contenu' => is_string($this->input('contenu')) ? trim($this->input('contenu')) : $this->input('contenu'),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'titre' => ['required', 'string', 'min:3', 'max:255'],
+            'categorie' => ['required', 'string', Rule::in(Annonce::ALLOWED_CATEGORIES)],
+            'contenu' => ['required', 'string', 'min:10', 'max:5000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'titre.required' => 'Le titre de l’annonce est obligatoire.',
+            'titre.min' => 'Le titre de l’annonce doit contenir au moins 3 caractères.',
+            'titre.max' => 'Le titre de l’annonce ne peut pas dépasser 255 caractères.',
+            'categorie.required' => 'La catégorie de l’annonce est obligatoire.',
+            'categorie.in' => 'La catégorie d’annonce sélectionnée est invalide.',
+            'contenu.required' => 'Le contenu de l’annonce est obligatoire.',
+            'contenu.min' => 'Le contenu de l’annonce doit contenir au moins 10 caractères.',
+            'contenu.max' => 'Le contenu de l’annonce ne peut pas dépasser 5000 caractères.',
+        ];
+    }
+}

@@ -9,6 +9,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class OperationFinanciere extends Model
 {
     /**
+     * @var list<string>
+     */
+    public const ALLOWED_CATEGORIES = [
+        'Solidarité',
+        'Subventions',
+        'Événements',
+        'Billetterie',
+        'Adhésions',
+        'Communication',
+        'Fonctionnement',
+    ];
+
+    /**
      * @var string
      */
     protected $table = 'operations_financieres';
@@ -18,9 +31,12 @@ class OperationFinanciere extends Model
      */
     protected $fillable = [
         'description',
+        'categorie',
         'montant',
         'date_operation',
         'type_operation',
+        'note',
+        'justificatif',
         'utilisateur_id',
     ];
 

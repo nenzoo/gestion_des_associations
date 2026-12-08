@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\AnnonceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DemandeAdhesionController;
 use App\Http\Controllers\Api\EvenementController;
 use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\MembreController;
+use App\Http\Controllers\Api\OperationFinanciereController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +31,10 @@ Route::post('/demandes-adhesion', [DemandeAdhesionController::class, 'store'])
 // Catalogue public des événements (exclut les brouillons)
 Route::get('/evenements', [EvenementController::class, 'indexPublic']);
 Route::get('/evenements/{evenement}', [EvenementController::class, 'show']);
+
+// Annonces publiques (lecture seule)
+Route::get('/annonces', [AnnonceController::class, 'index']);
+Route::get('/annonces/{annonce}', [AnnonceController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -60,6 +66,23 @@ Route::middleware('auth:sanctum')->group(function (): void {
             Route::put('/evenements/{evenement}', [EvenementController::class, 'update']);
             Route::post('/evenements/{evenement}/annuler', [EvenementController::class, 'cancel']);
             Route::delete('/evenements/{evenement}', [EvenementController::class, 'destroy']);
+
+            Route::post('/annonces', [AnnonceController::class, 'store']);
+            Route::put('/annonces/{annonce}', [AnnonceController::class, 'update']);
+            Route::delete('/annonces/{annonce}', [AnnonceController::class, 'destroy']);
+        });
+
+        // Trésorerie — Lecture autorisée au Trésorier et à la Présidence uniquement
+        Route::middleware('role:TRESORIER,PRESIDENT')->group(function (): void {
+            Route::get('/operations-financieres', [OperationFinanciereController::class, 'index']);
+            Route::get('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'show']);
+        });
+
+        // Trésorerie — Écriture strictement réservée au Trésorier
+        Route::middleware('role:TRESORIER')->group(function (): void {
+            Route::post('/operations-financieres', [OperationFinanciereController::class, 'store']);
+            Route::put('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'update']);
+            Route::delete('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'destroy']);
         });
     });
 });
