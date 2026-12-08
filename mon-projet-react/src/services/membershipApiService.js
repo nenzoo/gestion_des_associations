@@ -44,7 +44,7 @@ function normalizeDemandeItem(demande) {
     processedAt: demande.updated_at,
     processedAtLabel: formatShortFrenchDate(demande.updated_at),
     processedBy: 'le bureau',
-    reason: '',
+    reason: demande.motif_refus || '',
     utilisateurId: demande.utilisateur_id ?? null,
   };
 }

@@ -225,6 +225,48 @@ export async function submitMembershipRequest(formData = {}) {
   }
 }
 
+export async function activateAccountPassword({
+  email,
+  token,
+  password,
+  passwordConfirmation,
+}) {
+  const cleanEmail = String(email || '')
+    .trim()
+    .toLowerCase();
+  const cleanToken = String(token || '').trim();
+
+  if (!cleanEmail || !cleanToken) {
+    return {
+      ok: false,
+      code: 'MISSING_TOKEN',
+      error: 'Le lien d’activation est incomplet ou invalide.',
+    };
+  }
+
+  try {
+    await ensureCsrfCookie();
+    const response = await apiClient.post('/api/activation-mot-de-passe', {
+      email: cleanEmail,
+      token: cleanToken,
+      password,
+      password_confirmation: passwordConfirmation,
+    });
+
+    return {
+      ok: true,
+      message:
+        response.data?.message ||
+        'Ton mot de passe a bien été enregistré. Tu peux maintenant te connecter.',
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible d’activer ton compte avec ce lien.'
+    );
+  }
+}
+
 export function getLatestMembershipRequest({
   request,
   email,

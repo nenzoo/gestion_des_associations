@@ -9,6 +9,7 @@ import ProtectedTreasuryRoute from './ProtectedTreasuryRoute';
 import HomePage from '../pages/public/HomePage';
 import PublicCatalogPage from '../pages/public/PublicCatalogPage';
 import LoginPage from '../pages/auth/LoginPage';
+import ActivateAccountPage from '../pages/auth/ActivateAccountPage';
 import MembershipRequestPage from '../pages/auth/MembershipRequestPage';
 import MembershipSentPage from '../pages/auth/MembershipSentPage';
 import StudentProfilePage from '../pages/student/StudentProfilePage';
@@ -56,6 +57,7 @@ function AppRoutes() {
 
       {/* Vues d'authentification et d'adhésion (avec leur propre en-tête/pied minimaliste Figma) */}
       <Route path="/connexion" element={<LoginPage />} />
+      <Route path="/activer-compte" element={<ActivateAccountPage />} />
       <Route path="/adhesion" element={<MembershipRequestPage />} />
       <Route path="/adhesion/envoyee" element={<MembershipSentPage />} />
       <Route path="/inscription" element={<Navigate to="/adhesion" replace />} />
