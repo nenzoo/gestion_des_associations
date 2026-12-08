@@ -48,6 +48,9 @@ function ProtectedTreasuryRoute({ children, mode = 'edit' }) {
     user.roleCode === 'PRESIDENT' || user.role === ROLES.PRESIDENT;
 
   if (!isTreasurer && !isPresident) {
+    if (user.role === ROLES.ADMIN) {
+      return <Navigate to="/admin" replace />;
+    }
     if (user.role === ROLES.SECRETARY) {
       return <Navigate to="/secretaire/dashboard" replace />;
     }

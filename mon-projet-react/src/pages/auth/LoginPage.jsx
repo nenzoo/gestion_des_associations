@@ -38,6 +38,9 @@ const DEV_TEST_PROFILES = [
 ];
 
 function getDefaultRouteForRole(role) {
+  if (role === ROLES.ADMIN) {
+    return '/admin';
+  }
   if (role === ROLES.TREASURER) {
     return '/tresorier/tresorerie';
   }
@@ -118,6 +121,7 @@ function LoginPage() {
 
     let destination = defaultDestination;
     if (requestedPath) {
+      const isAdminPath = requestedPath.startsWith('/admin');
       const isStudentPath = requestedPath.startsWith('/etudiant');
       const isPresidentPath =
         requestedPath.startsWith('/presidente') ||
@@ -126,6 +130,7 @@ function LoginPage() {
       const isTreasurerPath = requestedPath.startsWith('/tresorier');
 
       if (
+        (result.user.role === ROLES.ADMIN && isAdminPath) ||
         (result.user.role === ROLES.STUDENT && isStudentPath) ||
         (result.user.role === ROLES.PRESIDENT && isPresidentPath) ||
         (result.user.role === ROLES.SECRETARY && isSecretaryPath) ||

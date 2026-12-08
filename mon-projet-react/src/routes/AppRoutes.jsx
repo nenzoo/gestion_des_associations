@@ -6,6 +6,7 @@ import ManagementLayout from '../layouts/ManagementLayout';
 import ProtectedStudentRoute from './ProtectedStudentRoute';
 import ProtectedManagementRoute from './ProtectedManagementRoute';
 import ProtectedTreasuryRoute from './ProtectedTreasuryRoute';
+import ProtectedAdminRoute from './ProtectedAdminRoute';
 import HomePage from '../pages/public/HomePage';
 import PublicCatalogPage from '../pages/public/PublicCatalogPage';
 import LoginPage from '../pages/auth/LoginPage';
@@ -22,6 +23,7 @@ import ManagementMembersPage from '../pages/president/ManagementMembersPage';
 import ManagementEventsPage from '../pages/president/ManagementEventsPage';
 import ManagementAnnouncementsPage from '../pages/president/ManagementAnnouncementsPage';
 import TreasuryPage from '../pages/treasurer/TreasuryPage';
+import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 
 function renderManagementChildRoutes({ includeTreasury = false }) {
   return (
@@ -133,6 +135,24 @@ function AppRoutes() {
         <Route path="securite" element={<StudentSecurityPage />} />
         <Route path="*" element={<Navigate to="tresorerie" replace />} />
       </Route>
+
+      {/* Espace Administration système protégé (rôle Administrateur uniquement) */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedAdminRoute>
+            <AdminDashboardPage />
+          </ProtectedAdminRoute>
+        }
+      />
+      <Route
+        path="/admin/*"
+        element={
+          <ProtectedAdminRoute>
+            <Navigate to="/admin" replace />
+          </ProtectedAdminRoute>
+        }
+      />
 
       {/* Redirection par défaut vers l'accueil */}
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -41,6 +41,9 @@ function ProtectedStudentRoute({ children }) {
   }
 
   if (user.role !== ROLES.STUDENT) {
+    if (user.role === ROLES.ADMIN) {
+      return <Navigate to="/admin" replace />;
+    }
     if (user.role === ROLES.TREASURER) {
       return <Navigate to="/tresorier/tresorerie" replace />;
     }

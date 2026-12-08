@@ -68,6 +68,7 @@ export function normalizeApiUser(apiUser) {
     roleCode,
     roleLabel: apiUser.role_label || uiRole,
     statutAdhesion,
+    compteActif: apiUser.compte_actif !== false,
     membershipStatus:
       roleCode === 'ADMINISTRATEUR' ? null : MEMBERSHIP_STATUS.ACCEPTEE,
     membershipAccessStatus: statutAdhesion,
