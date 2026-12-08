@@ -147,6 +147,7 @@ class DevAuthSeeder extends Seeder
                 'prenom' => 'Lucas',
                 'numero_etudiant' => '22610714',
                 'date_demande' => Carbon::parse('2026-11-04 16:45:00'),
+                'motif_refus' => 'Certificat de scolarité Lyon 2 non conforme.',
             ]
         );
     }

@@ -32,7 +32,6 @@ class DemandeAdhesionPolicy
     {
         return $utilisateur->isActiveMember()
             && in_array($utilisateur->role, [
-                Role::ADMINISTRATEUR,
                 Role::PRESIDENT,
                 Role::SECRETAIRE,
             ], true);

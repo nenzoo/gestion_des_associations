@@ -14,7 +14,7 @@ class UtilisateurPolicy
 
     public function view(Utilisateur $utilisateur, Utilisateur $cible): bool
     {
-        if ($cible->isAdmin() && ! $utilisateur->isAdmin()) {
+        if ($cible->isAdmin()) {
             return false;
         }
 
@@ -35,7 +35,6 @@ class UtilisateurPolicy
     {
         return $utilisateur->isActiveMember()
             && in_array($utilisateur->role, [
-                Role::ADMINISTRATEUR,
                 Role::PRESIDENT,
                 Role::SECRETAIRE,
             ], true);

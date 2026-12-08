@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ActivateAccountRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UtilisateurResource;
 use App\Services\AuthService;
@@ -45,6 +46,21 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Déconnexion réussie.',
+        ], 200);
+    }
+
+    public function activateAccount(ActivateAccountRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        $this->authService->activateAccount(
+            email: $validated['email'],
+            token: $validated['token'],
+            password: $validated['password'],
+        );
+
+        return response()->json([
+            'message' => 'Ton mot de passe a bien été enregistré. Tu peux maintenant te connecter.',
         ], 200);
     }
 }

@@ -45,7 +45,18 @@ class MembreManagementTest extends TestCase
 
         // Trésorier -> 403
         Sanctum::actingAs($tresorier);
-        $this->getJson('/api/membres')->assertStatus(403);
+        $this->getJson('/api/membres')->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+
+        // Administrateur -> 403 FORBIDDEN_ROLE sur la gestion quotidienne des membres
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/membres')->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->getJson("/api/membres/{$etudiant->id}")->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->postJson("/api/membres/{$etudiant->id}/revoquer", ['motif_revocation' => 'Test admin interdit.'])
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->postJson("/api/membres/{$etudiant->id}/reactiver")
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'FORBIDDEN_ROLE');
 
         // Présidente -> 200 (l'administrateur n'est pas listé dans l'annuaire des membres)
         Sanctum::actingAs($president);

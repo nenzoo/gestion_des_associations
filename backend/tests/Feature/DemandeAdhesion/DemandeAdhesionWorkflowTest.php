@@ -208,11 +208,29 @@ class DemandeAdhesionWorkflowTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['motif']);
 
-        // Avec motif -> 200 REFUSEE, aucun compte créé
+        // Avec motif -> 200 REFUSEE, motif persisté en base, aucun compte créé
+        $motifRefus = 'Certificat de scolarité manquant.';
         $this->postJson("/api/demandes-adhesion/{$demande->id}/refuser", [
-            'motif' => 'Certificat de scolarité manquant.',
+            'motif' => $motifRefus,
         ])->assertOk()
-            ->assertJsonPath('demande.statut', 'REFUSEE');
+            ->assertJsonPath('demande.statut', 'REFUSEE')
+            ->assertJsonPath('demande.motif_refus', $motifRefus);
+
+        $this->assertDatabaseHas('demandes_adhesion', [
+            'id' => $demande->id,
+            'statut' => StatutDemande::REFUSEE->value,
+            'motif_refus' => $motifRefus,
+        ]);
+
+        // Relecture via l'API : le motif de refus réapparaît bien depuis la base
+        $this->getJson('/api/demandes-adhesion?statut=REFUSEE')
+            ->assertOk()
+            ->assertJsonPath('demandes.0.id', $demande->id)
+            ->assertJsonPath('demandes.0.motif_refus', $motifRefus);
+
+        $this->getJson("/api/demandes-adhesion/{$demande->id}")
+            ->assertOk()
+            ->assertJsonPath('demande.motif_refus', $motifRefus);
 
         $this->assertDatabaseMissing('utilisateurs', ['email' => 'leo.durand@univ-lyon2.fr']);
 
@@ -227,6 +245,8 @@ class DemandeAdhesionWorkflowTest extends TestCase
         $etudiant = $this->createBoardUser(Role::ETUDIANT, 'etudiant@univ-lyon2.fr');
         $tresorier = $this->createBoardUser(Role::TRESORIER, 'tresorier@univ-lyon2.fr');
         $admin = $this->createBoardUser(Role::ADMINISTRATEUR, 'admin@clubmanager.fr');
+        $president = $this->createBoardUser(Role::PRESIDENT, 'president@univ-lyon2.fr');
+        $secretaire = $this->createBoardUser(Role::SECRETAIRE, 'secretaire@univ-lyon2.fr');
 
         $demande = DemandeAdhesion::create([
             'nom' => 'Test',
@@ -242,16 +262,28 @@ class DemandeAdhesionWorkflowTest extends TestCase
 
         // Étudiant -> 403
         Sanctum::actingAs($etudiant);
-        $this->getJson('/api/demandes-adhesion')->assertStatus(403);
-        $this->postJson("/api/demandes-adhesion/{$demande->id}/accepter")->assertStatus(403);
+        $this->getJson('/api/demandes-adhesion')->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->postJson("/api/demandes-adhesion/{$demande->id}/accepter")->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
 
         // Trésorier -> 403
         Sanctum::actingAs($tresorier);
-        $this->getJson('/api/demandes-adhesion')->assertStatus(403);
-        $this->postJson("/api/demandes-adhesion/{$demande->id}/refuser", ['motif' => 'Test'])->assertStatus(403);
+        $this->getJson('/api/demandes-adhesion')->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->postJson("/api/demandes-adhesion/{$demande->id}/refuser", ['motif' => 'Test'])->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
 
-        // Administrateur -> 200
+        // Administrateur -> 403 FORBIDDEN_ROLE sur la gestion quotidienne des demandes
         Sanctum::actingAs($admin);
+        $this->getJson('/api/demandes-adhesion')->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->getJson("/api/demandes-adhesion/{$demande->id}")->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->postJson("/api/demandes-adhesion/{$demande->id}/accepter")->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->postJson("/api/demandes-adhesion/{$demande->id}/refuser", ['motif' => 'Test'])->assertStatus(403)->assertJsonPath('code', 'FORBIDDEN_ROLE');
+
+        // Président et Secrétaire -> 200
+        Sanctum::actingAs($president);
+        $this->getJson('/api/demandes-adhesion')
+            ->assertOk()
+            ->assertJsonPath('counts.pending', 1);
+
+        Sanctum::actingAs($secretaire);
         $this->getJson('/api/demandes-adhesion')
             ->assertOk()
             ->assertJsonPath('counts.pending', 1);

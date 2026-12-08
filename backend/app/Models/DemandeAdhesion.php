@@ -23,6 +23,7 @@ class DemandeAdhesion extends Model
         'numero_etudiant',
         'date_demande',
         'statut',
+        'motif_refus',
     ];
 
     /**

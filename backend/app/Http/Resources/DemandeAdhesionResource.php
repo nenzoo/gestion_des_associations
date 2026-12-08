@@ -24,6 +24,7 @@ class DemandeAdhesionResource extends JsonResource
             'numero_etudiant' => $this->numero_etudiant,
             'date_demande' => $this->date_demande?->toIso8601String(),
             'statut' => $this->statut->value,
+            'motif_refus' => $this->motif_refus,
             'utilisateur_id' => $this->whenLoaded('utilisateur', fn () => $this->utilisateur?->id),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

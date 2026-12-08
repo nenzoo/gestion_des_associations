@@ -18,6 +18,7 @@ Route::get('/health', function () {
 
 // Authentification SPA Sanctum (session + cookies)
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/activation-mot-de-passe', [AuthController::class, 'activateAccount'])->middleware('throttle:login');
 
 // Soumission publique d'une demande d'adhésion
 Route::post('/demandes-adhesion', [DemandeAdhesionController::class, 'store'])
@@ -29,8 +30,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::middleware('active.member')->group(function (): void {
         Route::get('/me', [AuthController::class, 'me']);
 
-        // Gestion des demandes d'adhésion (Présidence, Secrétariat, Administrateur)
-        Route::middleware('role:ADMINISTRATEUR,PRESIDENT,SECRETAIRE')->group(function (): void {
+        // Gestion quotidienne des demandes d'adhésion et des membres (Présidence et Secrétariat uniquement)
+        Route::middleware('role:PRESIDENT,SECRETAIRE')->group(function (): void {
             Route::get('/demandes-adhesion', [DemandeAdhesionController::class, 'index']);
             Route::get('/demandes-adhesion/{demandeAdhesion}', [DemandeAdhesionController::class, 'show']);
             Route::post('/demandes-adhesion/{demandeAdhesion}/accepter', [DemandeAdhesionController::class, 'accept']);

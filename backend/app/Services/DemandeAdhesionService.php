@@ -8,8 +8,10 @@ use App\Enums\StatutDemande;
 use App\Exceptions\BusinessRuleException;
 use App\Models\DemandeAdhesion;
 use App\Models\Utilisateur;
+use App\Notifications\AccountActivationNotification;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 class DemandeAdhesionService
@@ -138,7 +140,7 @@ class DemandeAdhesionService
      */
     public function accept(DemandeAdhesion $demande, ?string $initialPassword = null): array
     {
-        return DB::transaction(function () use ($demande, $initialPassword): array {
+        $result = DB::transaction(function () use ($demande, $initialPassword): array {
             /** @var DemandeAdhesion $lockedDemande */
             $lockedDemande = DemandeAdhesion::query()
                 ->whereKey($demande->id)
@@ -177,18 +179,30 @@ class DemandeAdhesionService
                 'email' => $lockedDemande->email,
                 'mot_de_passe' => $initialPassword !== null && $initialPassword !== ''
                     ? $initialPassword
-                    : Str::password(16),
+                    : Str::password(32),
                 'numero_etudiant' => $lockedDemande->numero_etudiant,
                 'role' => Role::ETUDIANT,
                 'statut_adhesion' => StatutAdhesion::ACTIVE,
                 'demande_adhesion_id' => $lockedDemande->id,
             ]);
 
+            $activationToken = Password::broker()->createToken($utilisateur);
+
             return [
                 'demande' => $lockedDemande->fresh('utilisateur'),
                 'utilisateur' => $utilisateur,
+                'activation_token' => $activationToken,
             ];
         });
+
+        $result['utilisateur']->notify(
+            new AccountActivationNotification($result['activation_token'])
+        );
+
+        return [
+            'demande' => $result['demande'],
+            'utilisateur' => $result['utilisateur'],
+        ];
     }
 
     public function refuse(DemandeAdhesion $demande, string $motif): DemandeAdhesion
@@ -203,7 +217,7 @@ class DemandeAdhesionService
             );
         }
 
-        return DB::transaction(function () use ($demande): DemandeAdhesion {
+        return DB::transaction(function () use ($demande, $cleanMotif): DemandeAdhesion {
             /** @var DemandeAdhesion $lockedDemande */
             $lockedDemande = DemandeAdhesion::query()
                 ->whereKey($demande->id)
@@ -220,6 +234,7 @@ class DemandeAdhesionService
 
             $lockedDemande->update([
                 'statut' => StatutDemande::REFUSEE,
+                'motif_refus' => $cleanMotif,
             ]);
 
             return $lockedDemande->fresh();
