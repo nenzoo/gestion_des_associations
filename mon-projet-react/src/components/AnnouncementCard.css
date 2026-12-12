@@ -12,6 +12,21 @@
   min-width: 1px;
 }
 
+.announcement-card__media {
+  width: 100%;
+  height: 184px;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background-color: var(--color-surface-subtle);
+}
+
+.announcement-card__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .announcement-card__meta {
   display: flex;
   align-items: flex-start;

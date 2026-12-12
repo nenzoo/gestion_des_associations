@@ -15,6 +15,17 @@ export const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.request.use((config) => {
+  if (config.data instanceof FormData) {
+    if (typeof config.headers?.delete === 'function') {
+      config.headers.delete('Content-Type');
+    } else if (config.headers) {
+      delete config.headers['Content-Type'];
+    }
+  }
+  return config;
+});
+
 export async function ensureCsrfCookie() {
   await apiClient.get('/sanctum/csrf-cookie');
 }

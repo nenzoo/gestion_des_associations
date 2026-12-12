@@ -9,6 +9,7 @@ import {
   updateEventApi,
 } from '../../services/eventApiService';
 import plusIcon from '../../assets/icons/plus.svg';
+import CoverImageField from '../../components/CoverImageField';
 import './ManagementPages.css';
 
 function SearchFieldIcon() {
@@ -83,6 +84,8 @@ const DEFAULT_EVENT_FORM = {
   totalCapacity: '50',
   priceAmount: '0',
   category: 'Soirée',
+  imageFile: null,
+  removeImage: false,
 };
 
 function getEventPublicationBadge(evt) {
@@ -141,6 +144,8 @@ function extractDateAndTimeFromEvent(evt) {
     totalCapacity: String(evt.totalCapacity || 50),
     priceAmount: String(evt.priceAmount ?? '0'),
     category: evt.rawCategory || '',
+    imageFile: null,
+    removeImage: false,
   };
 }
 
@@ -165,6 +170,7 @@ function ManagementEventsPage() {
   const [publishConsent, setPublishConsent] = useState(true);
   const [isSubmittingEditor, setIsSubmittingEditor] = useState(false);
   const [editorError, setEditorError] = useState('');
+  const [imageFieldError, setImageFieldError] = useState('');
 
   // État du dialogue de suppression ou d'annulation (Figma 2:62067)
   const [deleteModalEvent, setDeleteModalEvent] = useState(null);
@@ -218,6 +224,7 @@ function ManagementEventsPage() {
     setFormData(DEFAULT_EVENT_FORM);
     setPublishConsent(true);
     setEditorError('');
+    setImageFieldError('');
   };
 
   const handleOpenEditModal = (evt) => {
@@ -226,12 +233,14 @@ function ManagementEventsPage() {
     setFormData(extractDateAndTimeFromEvent(evt));
     setPublishConsent(true);
     setEditorError('');
+    setImageFieldError('');
   };
 
   const handleCloseEditorModal = () => {
     setEditorMode(null);
     setEditingEvent(null);
     setEditorError('');
+    setImageFieldError('');
   };
 
   const handleFieldChange = (field, value) => {
@@ -241,6 +250,12 @@ function ManagementEventsPage() {
     }));
     if (editorError) {
       setEditorError('');
+    }
+    if (
+      (field === 'imageFile' || field === 'removeImage') &&
+      imageFieldError
+    ) {
+      setImageFieldError('');
     }
   };
 
@@ -270,11 +285,15 @@ function ManagementEventsPage() {
 
     setIsSubmittingEditor(true);
     setEditorError('');
+    setImageFieldError('');
 
     if (editorMode === 'CREATE') {
       const result = await createEventApi(formData, { asDraft });
       setIsSubmittingEditor(false);
       if (!result.ok) {
+        if (result.errors?.image?.[0]) {
+          setImageFieldError(String(result.errors.image[0]));
+        }
         setEditorError(result.error || 'Impossible de créer cet événement.');
         return;
       }
@@ -292,6 +311,9 @@ function ManagementEventsPage() {
       });
       setIsSubmittingEditor(false);
       if (!result.ok) {
+        if (result.errors?.image?.[0]) {
+          setImageFieldError(String(result.errors.image[0]));
+        }
         setEditorError(
           result.error || 'Impossible d’enregistrer les modifications.'
         );
@@ -556,22 +578,32 @@ function ManagementEventsPage() {
                 data-node-id="2:60360"
               >
                 <div className="management-table__cell" data-node-id="2:60361">
-                  <div
-                    className="management-table__identity"
-                    data-node-id="2:60362"
-                  >
-                    <p
-                      className="management-table__primary-text"
-                      data-node-id="2:60363"
+                  <div className="management-event-cell">
+                    {evt.imageUrl && (
+                      <img
+                        src={evt.imageUrl}
+                        alt={evt.title}
+                        className="management-event-thumb"
+                        loading="lazy"
+                      />
+                    )}
+                    <div
+                      className="management-table__identity"
+                      data-node-id="2:60362"
                     >
-                      {evt.title}
-                    </p>
-                    <p
-                      className="management-table__secondary-text"
-                      data-node-id="2:60364"
-                    >
-                      {evt.location}
-                    </p>
+                      <p
+                        className="management-table__primary-text"
+                        data-node-id="2:60363"
+                      >
+                        {evt.title}
+                      </p>
+                      <p
+                        className="management-table__secondary-text"
+                        data-node-id="2:60364"
+                      >
+                        {evt.location}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -686,6 +718,17 @@ function ManagementEventsPage() {
                 className="management-mobile-card"
                 data-node-id="2:60482"
               >
+                {evt.imageUrl && (
+                  <div className="management-mobile-card__cover">
+                    <img
+                      src={evt.imageUrl}
+                      alt={evt.title}
+                      className="management-mobile-card__cover-img"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
+
                 <div
                   className="management-table__identity"
                   data-node-id="2:60483"
@@ -1130,6 +1173,21 @@ function ManagementEventsPage() {
                 ))}
               </select>
             </div>
+
+            {/* Champ · Image de couverture (facultative) */}
+            <CoverImageField
+              id="event-cover-image-input"
+              label="Image de couverture (facultative)"
+              existingImageUrl={editingEvent?.imageUrl || null}
+              selectedFile={formData.imageFile}
+              removeExisting={formData.removeImage}
+              onFileSelect={(file) => handleFieldChange('imageFile', file)}
+              onRemoveExistingChange={(shouldRemove) =>
+                handleFieldChange('removeImage', shouldRemove)
+              }
+              disabled={isSubmittingEditor}
+              externalError={imageFieldError}
+            />
 
             {/* Consentement avant publication (2:62308) */}
             <label

@@ -7,6 +7,7 @@ import {
   deleteAnnouncementApi,
 } from '../../services/announcementApiService';
 import plusIcon from '../../assets/icons/plus.svg';
+import CoverImageField from '../../components/CoverImageField';
 import './ManagementPages.css';
 
 function SearchFieldIcon() {
@@ -76,6 +77,8 @@ const DEFAULT_ANNOUNCEMENT_FORM = {
   title: '',
   category: 'Vie associative',
   content: '',
+  imageFile: null,
+  removeImage: false,
 };
 
 function ManagementAnnouncementsPage() {
@@ -93,6 +96,7 @@ function ManagementAnnouncementsPage() {
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [formData, setFormData] = useState(DEFAULT_ANNOUNCEMENT_FORM);
   const [editorError, setEditorError] = useState('');
+  const [imageFieldError, setImageFieldError] = useState('');
 
   // État du dialogue de suppression (Figma 2:62087)
   const [deleteModalAnnouncement, setDeleteModalAnnouncement] = useState(null);
@@ -130,6 +134,7 @@ function ManagementAnnouncementsPage() {
     setEditingAnnouncement(null);
     setFormData(DEFAULT_ANNOUNCEMENT_FORM);
     setEditorError('');
+    setImageFieldError('');
   };
 
   const handleOpenEditModal = (ann) => {
@@ -139,14 +144,18 @@ function ManagementAnnouncementsPage() {
       title: ann.title || '',
       category: ann.category || 'Vie associative',
       content: ann.content || ann.excerpt || '',
+      imageFile: null,
+      removeImage: false,
     });
     setEditorError('');
+    setImageFieldError('');
   };
 
   const handleCloseEditorModal = () => {
     setEditorMode(null);
     setEditingAnnouncement(null);
     setEditorError('');
+    setImageFieldError('');
   };
 
   const handleFieldChange = (field, value) => {
@@ -156,6 +165,12 @@ function ManagementAnnouncementsPage() {
     }));
     if (editorError) {
       setEditorError('');
+    }
+    if (
+      (field === 'imageFile' || field === 'removeImage') &&
+      imageFieldError
+    ) {
+      setImageFieldError('');
     }
   };
 
@@ -169,15 +184,21 @@ function ManagementAnnouncementsPage() {
       title: formData.title,
       category: formData.category,
       content: formData.content,
+      imageFile: formData.imageFile,
+      removeImage: formData.removeImage,
     };
 
     setIsSubmitting(true);
     setEditorError('');
+    setImageFieldError('');
 
     if (editorMode === 'CREATE') {
       const result = await createAnnouncementApi(payload);
       setIsSubmitting(false);
       if (!result.ok) {
+        if (result.errors?.image?.[0]) {
+          setImageFieldError(String(result.errors.image[0]));
+        }
         setEditorError(result.error || 'Impossible de publier cette annonce.');
         return;
       }
@@ -194,6 +215,9 @@ function ManagementAnnouncementsPage() {
       );
       setIsSubmitting(false);
       if (!result.ok) {
+        if (result.errors?.image?.[0]) {
+          setImageFieldError(String(result.errors.image[0]));
+        }
         setEditorError(
           result.error || 'Impossible d’enregistrer les modifications.'
         );
@@ -356,6 +380,17 @@ function ManagementAnnouncementsPage() {
                 className="management-announcement-card__row"
                 data-node-id="2:60618"
               >
+                {ann.imageUrl && (
+                  <div className="management-announcement-card__cover">
+                    <img
+                      src={ann.imageUrl}
+                      alt={ann.title}
+                      className="management-announcement-card__cover-img"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
+
                 <div
                   className="management-announcement-card__body"
                   data-node-id="2:60619"
@@ -572,6 +607,21 @@ function ManagementAnnouncementsPage() {
                 required
               />
             </div>
+
+            {/* Champ · Image de couverture (facultative) */}
+            <CoverImageField
+              id="announcement-cover-image-input"
+              label="Image de couverture (facultative)"
+              existingImageUrl={editingAnnouncement?.imageUrl || null}
+              selectedFile={formData.imageFile}
+              removeExisting={formData.removeImage}
+              onFileSelect={(file) => handleFieldChange('imageFile', file)}
+              onRemoveExistingChange={(shouldRemove) =>
+                handleFieldChange('removeImage', shouldRemove)
+              }
+              disabled={isSubmitting}
+              externalError={imageFieldError}
+            />
 
             {editorError && (
               <p className="management-modal__error" role="alert">

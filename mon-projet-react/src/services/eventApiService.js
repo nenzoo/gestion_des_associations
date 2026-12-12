@@ -119,7 +119,13 @@ export function normalizeApiEvent(apiEvent) {
     rawLocation: apiEvent.lieu || '',
     category,
     rawCategory: apiEvent.categorie || '',
-    image: IMAGE_BY_CATEGORY[apiEvent.categorie] || eventLumieresImg,
+    imageUrl: apiEvent.image_url || null,
+    imagePath: apiEvent.image_path || null,
+    hasCustomImage: Boolean(apiEvent.image_url),
+    image:
+      apiEvent.image_url ||
+      IMAGE_BY_CATEGORY[apiEvent.categorie] ||
+      eventLumieresImg,
     startIso: apiEvent.date_evenement || null,
     ...dateFields,
     totalCapacity,
@@ -237,25 +243,72 @@ function buildIsoDateTime(dateInput, timeInput) {
   return localDate.toISOString();
 }
 
+function buildEventMultipartPayload(
+  formData,
+  { asDraft = false, isUpdate = false, publishIfDraft = false } = {}
+) {
+  const payload = new FormData();
+
+  if (isUpdate) {
+    payload.append('_method', 'PUT');
+    payload.append('publier', publishIfDraft ? '1' : '0');
+  } else {
+    payload.append('statut', asDraft ? 'BROUILLON' : 'A_VENIR');
+  }
+
+  payload.append('titre', String(formData.title || '').trim());
+  payload.append('description', String(formData.description || '').trim());
+
+  const isoDate = buildIsoDateTime(formData.dateInput, formData.timeInput);
+  if (isoDate) {
+    payload.append('date_evenement', isoDate);
+  } else if (isUpdate) {
+    payload.append('date_evenement', '');
+  }
+
+  payload.append('lieu', String(formData.location || '').trim());
+
+  const cleanCategory = formData.category
+    ? String(formData.category).trim()
+    : '';
+  if (cleanCategory) {
+    payload.append('categorie', cleanCategory);
+  } else if (isUpdate) {
+    payload.append('categorie', '');
+  }
+
+  if (
+    formData.totalCapacity !== '' &&
+    formData.totalCapacity !== undefined &&
+    formData.totalCapacity !== null
+  ) {
+    payload.append('capacite_max', String(Number(formData.totalCapacity)));
+  }
+
+  payload.append(
+    'tarif',
+    formData.priceAmount !== '' && formData.priceAmount !== undefined
+      ? String(formData.priceAmount).trim()
+      : '0.00'
+  );
+
+  if (formData.imageFile instanceof File) {
+    payload.append('image', formData.imageFile);
+  } else if (isUpdate && formData.removeImage) {
+    payload.append('supprimer_image', '1');
+  }
+
+  return payload;
+}
+
 export async function createEventApi(formData, { asDraft = false } = {}) {
   try {
     await ensureCsrfCookie();
-    const response = await apiClient.post('/api/evenements', {
-      statut: asDraft ? 'BROUILLON' : 'A_VENIR',
-      titre: String(formData.title || '').trim(),
-      description: String(formData.description || '').trim(),
-      date_evenement: buildIsoDateTime(formData.dateInput, formData.timeInput),
-      lieu: String(formData.location || '').trim(),
-      categorie: formData.category ? String(formData.category).trim() : null,
-      capacite_max:
-        formData.totalCapacity !== '' && formData.totalCapacity !== undefined
-          ? Number(formData.totalCapacity)
-          : null,
-      tarif:
-        formData.priceAmount !== '' && formData.priceAmount !== undefined
-          ? String(formData.priceAmount).trim()
-          : '0.00',
+    const payload = buildEventMultipartPayload(formData, {
+      asDraft,
+      isUpdate: false,
     });
+    const response = await apiClient.post('/api/evenements', payload);
 
     return {
       ok: true,
@@ -274,22 +327,14 @@ export async function updateEventApi(
 ) {
   try {
     await ensureCsrfCookie();
-    const response = await apiClient.put(`/api/evenements/${eventId}`, {
-      publier: Boolean(publishIfDraft),
-      titre: String(formData.title || '').trim(),
-      description: String(formData.description || '').trim(),
-      date_evenement: buildIsoDateTime(formData.dateInput, formData.timeInput),
-      lieu: String(formData.location || '').trim(),
-      categorie: formData.category ? String(formData.category).trim() : null,
-      capacite_max:
-        formData.totalCapacity !== '' && formData.totalCapacity !== undefined
-          ? Number(formData.totalCapacity)
-          : null,
-      tarif:
-        formData.priceAmount !== '' && formData.priceAmount !== undefined
-          ? String(formData.priceAmount).trim()
-          : '0.00',
+    const payload = buildEventMultipartPayload(formData, {
+      isUpdate: true,
+      publishIfDraft,
     });
+    const response = await apiClient.post(
+      `/api/evenements/${eventId}`,
+      payload
+    );
 
     return {
       ok: true,

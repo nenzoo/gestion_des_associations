@@ -38,6 +38,8 @@ export function normalizeApiAnnouncement(apiAnn) {
     id: apiAnn.id,
     title: String(apiAnn.titre || ''),
     category: String(apiAnn.categorie || 'Vie associative'),
+    imageUrl: apiAnn.image_url || null,
+    imagePath: apiAnn.image_path || null,
     content,
     excerpt: content,
     dateIso: publishedIso,
@@ -89,14 +91,33 @@ export async function fetchPublicAnnouncements({
   }
 }
 
+function buildAnnouncementMultipartPayload(formData, { isUpdate = false } = {}) {
+  const payload = new FormData();
+
+  if (isUpdate) {
+    payload.append('_method', 'PUT');
+  }
+
+  payload.append('titre', String(formData.title || '').trim());
+  payload.append('categorie', String(formData.category || '').trim());
+  payload.append('contenu', String(formData.content || '').trim());
+
+  if (formData.imageFile instanceof File) {
+    payload.append('image', formData.imageFile);
+  } else if (isUpdate && formData.removeImage) {
+    payload.append('supprimer_image', '1');
+  }
+
+  return payload;
+}
+
 export async function createAnnouncementApi(formData) {
   try {
     await ensureCsrfCookie();
-    const response = await apiClient.post('/api/annonces', {
-      titre: String(formData.title || '').trim(),
-      categorie: String(formData.category || '').trim(),
-      contenu: String(formData.content || '').trim(),
+    const payload = buildAnnouncementMultipartPayload(formData, {
+      isUpdate: false,
     });
+    const response = await apiClient.post('/api/annonces', payload);
 
     return {
       ok: true,
@@ -112,11 +133,13 @@ export async function createAnnouncementApi(formData) {
 export async function updateAnnouncementApi(announcementId, formData) {
   try {
     await ensureCsrfCookie();
-    const response = await apiClient.put(`/api/annonces/${announcementId}`, {
-      titre: String(formData.title || '').trim(),
-      categorie: String(formData.category || '').trim(),
-      contenu: String(formData.content || '').trim(),
+    const payload = buildAnnouncementMultipartPayload(formData, {
+      isUpdate: true,
     });
+    const response = await apiClient.post(
+      `/api/annonces/${announcementId}`,
+      payload
+    );
 
     return {
       ok: true,
