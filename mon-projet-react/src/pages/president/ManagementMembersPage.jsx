@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { ROLES } from '../../data/authMockData';
+import { useAuth } from '../../context/AuthContext';
 import {
   DASHBOARD_REFERENCE_METRICS,
   MEMBER_BADGE_STATUS,
@@ -9,6 +11,10 @@ import {
   reactivateAssociationMemberApi,
   buildMembersCsv,
 } from '../../services/membershipApiService';
+import {
+  assignBureauRoleApi,
+  fetchBureauOverview,
+} from '../../services/bureauApiService';
 import downloadIcon from '../../assets/icons/download.svg';
 import './ManagementPages.css';
 
@@ -75,11 +81,33 @@ function CloseModalIcon() {
   );
 }
 
-function getMemberBadgeClassName(badgeLabel) {
-  if (badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE) {
-    return 'management-status-badge management-status-badge--refused';
+function getMemberDisplayStatus(member) {
+  if (member.isFormerPresident) {
+    return {
+      label: 'Ancien président',
+      className: 'management-status-badge management-status-badge--former',
+      actionNote: 'Mandat terminé',
+    };
   }
-  return 'management-status-badge management-status-badge--accepted';
+  if (member.isBoardAccount && member.compteActif === false) {
+    return {
+      label: 'Compte désactivé',
+      className: 'management-status-badge management-status-badge--refused',
+      actionNote: 'Compte du bureau (désactivé)',
+    };
+  }
+  if (member.badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE) {
+    return {
+      label: MEMBER_BADGE_STATUS.REVOQUEE,
+      className: 'management-status-badge management-status-badge--refused',
+      actionNote: '',
+    };
+  }
+  return {
+    label: member.badgeLabel || MEMBER_BADGE_STATUS.ACTIVE,
+    className: 'management-status-badge management-status-badge--accepted',
+    actionNote: member.isBoardAccount ? 'Compte du bureau' : '',
+  };
 }
 
 function formatMembersPaginationInfo({
@@ -111,6 +139,10 @@ function formatMembersPaginationInfo({
 }
 
 function ManagementMembersPage() {
+  const { user } = useAuth();
+  const isPresident =
+    user?.role === ROLES.PRESIDENT || user?.roleCode === 'PRESIDENT';
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [reloadKey, setReloadKey] = useState(0);
@@ -124,12 +156,58 @@ function ManagementMembersPage() {
     academicYearLabel: DASHBOARD_REFERENCE_METRICS.academicYearLabel,
   });
 
+  // Gestion du bureau (strictement réservée à la Présidente)
+  const [bureauState, setBureauState] = useState({
+    loading: true,
+    error: '',
+    secretaire: null,
+    tresorier: null,
+    candidats: [],
+  });
+  const [bureauModalRole, setBureauModalRole] = useState(null); // 'SECRETAIRE' | 'TRESORIER' | null
+  const [selectedBureauCandidateId, setSelectedBureauCandidateId] =
+    useState('');
+  const [bureauModalError, setBureauModalError] = useState('');
+  const [isAssigningBureau, setIsAssigningBureau] = useState(false);
+
   // État du dialogue de révocation (Figma 2:62015)
   const [revokeModalMember, setRevokeModalMember] = useState(null);
   const [revocationReason, setRevocationReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
+
+  useEffect(() => {
+    if (!isPresident) {
+      return undefined;
+    }
+    let active = true;
+    fetchBureauOverview().then((res) => {
+      if (!active) {
+        return;
+      }
+      if (!res.ok) {
+        setBureauState((prev) => ({
+          ...prev,
+          loading: false,
+          error:
+            res.error || 'Impossible de charger la gestion du bureau.',
+        }));
+        return;
+      }
+      setBureauState({
+        loading: false,
+        error: '',
+        secretaire: res.secretaire,
+        tresorier: res.tresorier,
+        candidats: res.candidats,
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isPresident, reloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -245,6 +323,69 @@ function ManagementMembersPage() {
     setReloadKey((k) => k + 1);
   };
 
+  const handleOpenBureauModal = (roleCode) => {
+    setBureauModalRole(roleCode);
+    setBureauModalError('');
+    if (bureauState.candidats.length > 0) {
+      const firstCand = bureauState.candidats[0];
+      setSelectedBureauCandidateId(String(firstCand.apiId ?? firstCand.id));
+    } else {
+      setSelectedBureauCandidateId('');
+    }
+  };
+
+  const handleCloseBureauModal = () => {
+    if (isAssigningBureau) {
+      return;
+    }
+    setBureauModalRole(null);
+    setSelectedBureauCandidateId('');
+    setBureauModalError('');
+  };
+
+  const handleConfirmBureauAssign = async (event) => {
+    event.preventDefault();
+    if (!bureauModalRole || isAssigningBureau) {
+      return;
+    }
+    if (!selectedBureauCandidateId) {
+      setBureauModalError('Veuillez sélectionner un membre étudiant actif.');
+      return;
+    }
+
+    setIsAssigningBureau(true);
+    setBureauModalError('');
+    setFeedbackMessage('');
+
+    const result = await assignBureauRoleApi({
+      role: bureauModalRole,
+      utilisateurId: selectedBureauCandidateId,
+    });
+    setIsAssigningBureau(false);
+
+    if (!result.ok) {
+      setBureauModalError(
+        result.error || 'Impossible de mettre à jour ce poste du bureau.'
+      );
+      return;
+    }
+
+    setBureauModalRole(null);
+    setSelectedBureauCandidateId('');
+    setFeedbackMessage(result.message);
+    window.dispatchEvent(new Event('clubmanager:management-updated'));
+    setReloadKey((k) => k + 1);
+  };
+
+  const bureauModalRoleLabel =
+    bureauModalRole === 'SECRETAIRE' ? 'Secrétaire' : 'Trésorier';
+  const bureauModalCurrentHolder =
+    bureauModalRole === 'SECRETAIRE'
+      ? bureauState.secretaire
+      : bureauModalRole === 'TRESORIER'
+      ? bureauState.tresorier
+      : null;
+
   return (
     <>
       {/* 1. En-tête de page avec bouton Exporter la liste (2:60094 Bureau / 2:60204 Mobile) */}
@@ -305,6 +446,102 @@ function ManagementMembersPage() {
             ✕
           </button>
         </div>
+      )}
+
+      {/* Gestion du bureau — Section strictement réservée à la Présidente (jamais affichée au Secrétaire) */}
+      {isPresident && (
+        <section
+          className="management-bureau-section"
+          aria-labelledby="management-bureau-title"
+        >
+          <div className="management-bureau-section__head">
+            <div>
+              <h2
+                id="management-bureau-title"
+                className="management-bureau-section__title"
+              >
+                Gestion du bureau
+              </h2>
+              <p className="management-bureau-section__desc">
+                Nommez ou remplacez le Secrétaire et le Trésorier parmi les
+                membres étudiants actifs. L’ancien responsable redevient membre
+                étudiant actif et conserve tout son historique.
+              </p>
+            </div>
+            <span className="management-role-pill">
+              {bureauState.candidats.length} candidat
+              {bureauState.candidats.length > 1 ? 's' : ''} éligible
+              {bureauState.candidats.length > 1 ? 's' : ''}
+            </span>
+          </div>
+
+          {bureauState.error && (
+            <p className="management-modal__error" role="alert">
+              {bureauState.error}
+            </p>
+          )}
+
+          {bureauState.loading ? (
+            <p className="management-table__secondary-text" role="status">
+              Chargement des postes du bureau…
+            </p>
+          ) : (
+            <div className="management-bureau-grid">
+              {[
+                {
+                  roleCode: 'SECRETAIRE',
+                  title: 'Secrétaire',
+                  holder: bureauState.secretaire,
+                },
+                {
+                  roleCode: 'TRESORIER',
+                  title: 'Trésorier',
+                  holder: bureauState.tresorier,
+                },
+              ].map((slot) => (
+                <article key={slot.roleCode} className="management-bureau-card">
+                  <div className="management-bureau-card__info">
+                    <span className="management-bureau-card__role">
+                      {slot.title}
+                    </span>
+                    {slot.holder ? (
+                      <>
+                        <p className="management-bureau-card__name">
+                          {slot.holder.firstName} {slot.holder.lastName}
+                        </p>
+                        <p className="management-bureau-card__email">
+                          {slot.holder.email}
+                        </p>
+                        <span
+                          className={
+                            slot.holder.compteActif === false
+                              ? 'management-status-badge management-status-badge--refused'
+                              : 'management-status-badge management-status-badge--accepted'
+                          }
+                        >
+                          {slot.holder.compteActif === false
+                            ? 'Compte désactivé'
+                            : 'Actif'}
+                        </span>
+                      </>
+                    ) : (
+                      <p className="management-table__muted">Poste vacant</p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="management-action-btn management-action-btn--outline"
+                    onClick={() => handleOpenBureauModal(slot.roleCode)}
+                    disabled={isAssigningBureau}
+                  >
+                    <span>{slot.holder ? 'Remplacer' : 'Nommer'}</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* 2. Barre de recherche et filtre par statut (2:60103 Bureau / 2:60213 Mobile) */}
@@ -375,6 +612,7 @@ function ManagementMembersPage() {
             const isRevoked =
               member.badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE;
             const isBoard = Boolean(member.isBoardAccount);
+            const displayStatus = getMemberDisplayStatus(member);
 
             return (
               <div
@@ -420,10 +658,10 @@ function ManagementMembersPage() {
 
                 <div className="management-table__cell" data-node-id="2:60125">
                   <span
-                    className={getMemberBadgeClassName(member.badgeLabel)}
+                    className={displayStatus.className}
                     data-node-id="2:60126"
                   >
-                    {member.badgeLabel}
+                    {displayStatus.label}
                   </span>
                 </div>
 
@@ -433,7 +671,7 @@ function ManagementMembersPage() {
                       className="management-table__muted"
                       data-node-id="2:60153"
                     >
-                      Compte du bureau
+                      {displayStatus.actionNote || 'Compte du bureau'}
                     </p>
                   ) : isRevoked ? (
                     <div className="management-row-actions">
@@ -488,6 +726,7 @@ function ManagementMembersPage() {
             const isRevoked =
               member.badgeLabel === MEMBER_BADGE_STATUS.REVOQUEE;
             const isBoard = Boolean(member.isBoardAccount);
+            const displayStatus = getMemberDisplayStatus(member);
 
             return (
               <div
@@ -522,15 +761,15 @@ function ManagementMembersPage() {
                 </span>
 
                 <span
-                  className={getMemberBadgeClassName(member.badgeLabel)}
+                  className={displayStatus.className}
                   data-node-id="2:60227"
                 >
-                  {member.badgeLabel}
+                  {displayStatus.label}
                 </span>
 
                 {isBoard ? (
                   <p className="management-table__muted" data-node-id="2:60247">
-                    Compte du bureau
+                    {displayStatus.actionNote || 'Compte du bureau'}
                   </p>
                 ) : isRevoked ? (
                   <div className="management-row-actions">
@@ -717,6 +956,128 @@ function ManagementMembersPage() {
                 type="button"
                 className="management-modal__cancel"
                 onClick={handleCloseRevokeModal}
+              >
+                <span>Annuler</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* Dialogue de nomination / remplacement Secrétaire ou Trésorier (Présidente uniquement) */}
+      {isPresident && bureauModalRole && (
+        <div
+          className="management-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bureau-assign-modal-title"
+        >
+          <form
+            className="management-modal"
+            onSubmit={handleConfirmBureauAssign}
+            noValidate
+          >
+            <div className="management-modal__top">
+              <span className="management-modal__context-badge">
+                GESTION DU BUREAU
+              </span>
+              <button
+                type="button"
+                className="management-modal__close"
+                onClick={handleCloseBureauModal}
+                aria-label="Fermer la fenêtre"
+              >
+                <CloseModalIcon />
+              </button>
+            </div>
+
+            <h2
+              id="bureau-assign-modal-title"
+              className="management-modal__title"
+            >
+              {bureauModalCurrentHolder
+                ? `Remplacer le ${bureauModalRoleLabel} ?`
+                : `Nommer un ${bureauModalRoleLabel}`}
+            </h2>
+
+            {bureauModalCurrentHolder && (
+              <p className="management-modal__identity">
+                Titulaire actuel : {bureauModalCurrentHolder.firstName}{' '}
+                {bureauModalCurrentHolder.lastName} (
+                {bureauModalCurrentHolder.email})
+              </p>
+            )}
+
+            <p className="management-modal__desc">
+              {bureauModalCurrentHolder
+                ? 'L’ancien titulaire retrouvera le rôle membre étudiant (adhésion ACTIVE) en conservant tout son historique. Les sessions actives des comptes modifiés seront invalidées.'
+                : 'Le membre étudiant sélectionné recevra immédiatement les autorisations de ce poste et devra se reconnecter.'}
+            </p>
+
+            {bureauState.candidats.length === 0 ? (
+              <p className="management-table__secondary-text">
+                Aucun membre étudiant actif et activé n’est disponible pour ce
+                poste.
+              </p>
+            ) : (
+              <div className="management-modal__field">
+                <label
+                  htmlFor="bureau-candidate-select"
+                  className="management-modal__label"
+                >
+                  Membre étudiant actif *
+                </label>
+                <select
+                  id="bureau-candidate-select"
+                  className="management-modal__select"
+                  value={selectedBureauCandidateId}
+                  onChange={(e) => {
+                    setSelectedBureauCandidateId(e.target.value);
+                    if (bureauModalError) {
+                      setBureauModalError('');
+                    }
+                  }}
+                  required
+                >
+                  {bureauState.candidats.map((cand) => {
+                    const candId = String(cand.apiId ?? cand.id);
+                    return (
+                      <option key={candId} value={candId}>
+                        {cand.firstName} {cand.lastName} · {cand.email}
+                        {cand.studentNumber ? ` (${cand.studentNumber})` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+
+            {bureauModalError && (
+              <p className="management-modal__error" role="alert">
+                {bureauModalError}
+              </p>
+            )}
+
+            <div className="management-modal__actions">
+              <button
+                type="submit"
+                className="management-modal__submit management-modal__submit--accept"
+                disabled={
+                  isAssigningBureau || bureauState.candidats.length === 0
+                }
+              >
+                <span>
+                  {isAssigningBureau
+                    ? 'Enregistrement…'
+                    : bureauModalCurrentHolder
+                    ? `Confirmer le remplacement`
+                    : `Confirmer la nomination`}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="management-modal__cancel"
+                onClick={handleCloseBureauModal}
+                disabled={isAssigningBureau}
               >
                 <span>Annuler</span>
               </button>

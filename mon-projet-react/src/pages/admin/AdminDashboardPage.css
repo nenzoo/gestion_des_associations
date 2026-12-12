@@ -383,6 +383,11 @@
   color: #b54708;
 }
 
+.admin-status-pill--former {
+  background-color: #f0efe9;
+  color: #57534e;
+}
+
 .admin-badges-row {
   display: flex;
   align-items: center;

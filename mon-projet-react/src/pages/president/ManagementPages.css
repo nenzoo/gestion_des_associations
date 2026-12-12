@@ -1483,13 +1483,95 @@
   flex: 1 1 180px;
 }
 
+.management-status-badge--former {
+  background-color: #f0efe9;
+  color: #57534e;
+}
+
+.management-bureau-section {
+  background-color: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border-subtle, #e6e5e0);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.management-bureau-section__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.management-bureau-section__title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.management-bureau-section__desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-secondary, #57534e);
+  max-width: 68ch;
+}
+
+.management-bureau-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.management-bureau-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-subtle, #e6e5e0);
+  background-color: var(--color-surface-subtle, #faf9f6);
+  flex-wrap: wrap;
+}
+
+.management-bureau-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.management-bureau-card__role {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary, #78716c);
+}
+
+.management-bureau-card__name {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.management-bureau-card__email {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  color: var(--color-text-secondary, #57534e);
+}
+
 @media (max-width: 860px) {
   .management-announcement-card__row {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .management-modal__grid-2 {
+  .management-modal__grid-2,
+  .management-bureau-grid {
     grid-template-columns: 1fr;
   }
 }

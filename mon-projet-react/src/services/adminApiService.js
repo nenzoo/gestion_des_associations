@@ -16,6 +16,8 @@ function normalizeAdminAccount(apiAccount) {
     roleCode: String(apiAccount.role || ''),
     roleLabel: String(apiAccount.role_label || apiAccount.role || ''),
     isActive: apiAccount.compte_actif !== false,
+    endedMandateAt: apiAccount.date_fin_mandat || null,
+    isFormerPresident: Boolean(apiAccount.est_ancien_president),
     membershipStatus: apiAccount.statut_adhesion ?? null,
     pendingActivation: Boolean(apiAccount.en_attente_activation),
     createdAt: apiAccount.created_at || null,
@@ -100,6 +102,7 @@ export async function fetchBoardAccessList() {
       counts: {
         active: Number(data.counts?.active ?? 0),
         disabled: Number(data.counts?.disabled ?? 0),
+        former: Number(data.counts?.former ?? 0),
         total: Number(data.counts?.total ?? accounts.length),
       },
     };
@@ -142,5 +145,50 @@ export async function reactivateBoardAccountApi(userId) {
     };
   } catch (error) {
     return extractApiError(error, 'Impossible de réactiver ce compte.');
+  }
+}
+
+export async function fetchPresidentCandidates({ search = '' } = {}) {
+  try {
+    const response = await apiClient.get('/api/admin/candidats-presidence', {
+      params: {
+        search: String(search || '').trim() || undefined,
+      },
+    });
+    const data = response.data || {};
+    const candidates = Array.isArray(data.candidats)
+      ? data.candidats.map(normalizeAdminAccount).filter(Boolean)
+      : [];
+    return {
+      ok: true,
+      candidates,
+      total: Number(data.total ?? candidates.length),
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible de charger la liste des candidats éligibles à la présidence.'
+    );
+  }
+}
+
+export async function changePresidentApi(newPresidentId) {
+  try {
+    await ensureCsrfCookie();
+    const response = await apiClient.post('/api/admin/president/changer', {
+      nouveau_president_id: Number(newPresidentId),
+    });
+    const data = response.data || {};
+    return {
+      ok: true,
+      message:
+        data.message || 'Le changement de présidence a été effectué.',
+      formerPresident: normalizeAdminAccount(data.ancien_president),
+      newPresident: normalizeAdminAccount(data.nouveau_president),
+    };
+  } catch (error) {
+    return mapValidationFieldErrors(
+      extractApiError(error, 'Impossible d’effectuer le changement de présidence.')
+    );
   }
 }

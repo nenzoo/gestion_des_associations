@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
+  changePresidentApi,
   createInitialPresidentApi,
   deactivateBoardAccountApi,
   fetchBoardAccessList,
   fetchInitialPresidentStatus,
+  fetchPresidentCandidates,
   reactivateBoardAccountApi,
 } from '../../services/adminApiService';
 import sparklesIcon from '../../assets/icons/sparkles.svg';
@@ -34,6 +36,7 @@ function AdminDashboardPage() {
   const [boardCounts, setBoardCounts] = useState({
     active: 0,
     disabled: 0,
+    former: 0,
     total: 0,
   });
   const [reloadKey, setReloadKey] = useState(0);
@@ -43,6 +46,14 @@ function AdminDashboardPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+
+  // Modale de changement de présidence
+  const [changePresidentOpen, setChangePresidentOpen] = useState(false);
+  const [candidatesLoading, setCandidatesLoading] = useState(false);
+  const [presidentCandidates, setPresidentCandidates] = useState([]);
+  const [selectedCandidateId, setSelectedCandidateId] = useState('');
+  const [changePresidentError, setChangePresidentError] = useState('');
+  const [isChangingPresident, setIsChangingPresident] = useState(false);
 
   // Actions d'accès bureau & modale de confirmation de désactivation
   const [confirmDeactivateAccount, setConfirmDeactivateAccount] =
@@ -185,6 +196,69 @@ function AdminDashboardPage() {
       return;
     }
 
+    setFeedbackMessage(result.message);
+    setReloadKey((k) => k + 1);
+  };
+
+  const handleOpenChangePresidentModal = async () => {
+    setChangePresidentOpen(true);
+    setChangePresidentError('');
+    setSelectedCandidateId('');
+    setCandidatesLoading(true);
+    const result = await fetchPresidentCandidates();
+    setCandidatesLoading(false);
+    if (!result.ok) {
+      setPresidentCandidates([]);
+      setChangePresidentError(
+        result.error ||
+          'Impossible de charger la liste des membres éligibles.'
+      );
+      return;
+    }
+    setPresidentCandidates(result.candidates);
+    if (result.candidates.length > 0) {
+      setSelectedCandidateId(String(result.candidates[0].id));
+    }
+  };
+
+  const handleCloseChangePresidentModal = () => {
+    if (isChangingPresident) {
+      return;
+    }
+    setChangePresidentOpen(false);
+    setChangePresidentError('');
+    setSelectedCandidateId('');
+  };
+
+  const handleConfirmChangePresident = async (event) => {
+    event.preventDefault();
+    if (isChangingPresident) {
+      return;
+    }
+    if (!selectedCandidateId) {
+      setChangePresidentError(
+        'Veuillez sélectionner un membre étudiant actif.'
+      );
+      return;
+    }
+
+    setChangePresidentError('');
+    setFeedbackMessage('');
+    setActionError('');
+    setIsChangingPresident(true);
+
+    const result = await changePresidentApi(selectedCandidateId);
+    setIsChangingPresident(false);
+
+    if (!result.ok) {
+      setChangePresidentError(
+        result.error || 'Impossible d’effectuer le changement de présidence.'
+      );
+      return;
+    }
+
+    setChangePresidentOpen(false);
+    setSelectedCandidateId('');
     setFeedbackMessage(result.message);
     setReloadKey((k) => k + 1);
   };
@@ -487,40 +561,65 @@ function AdminDashboardPage() {
               )}
 
               {president && (
-                <div className="admin-president-summary">
-                  <div className="admin-president-summary__item">
-                    <span className="admin-president-summary__label">
-                      Identité
-                    </span>
-                    <span className="admin-president-summary__value">
-                      {president.fullName}
-                    </span>
+                <>
+                  <div className="admin-president-summary">
+                    <div className="admin-president-summary__item">
+                      <span className="admin-president-summary__label">
+                        Identité
+                      </span>
+                      <span className="admin-president-summary__value">
+                        {president.fullName}
+                      </span>
+                    </div>
+                    <div className="admin-president-summary__item">
+                      <span className="admin-president-summary__label">
+                        Adresse e-mail
+                      </span>
+                      <span className="admin-president-summary__value">
+                        {president.email}
+                      </span>
+                    </div>
+                    <div className="admin-president-summary__item">
+                      <span className="admin-president-summary__label">
+                        Rôle
+                      </span>
+                      <span className="admin-president-summary__value">
+                        {president.roleLabel}
+                      </span>
+                    </div>
+                    <div className="admin-president-summary__item">
+                      <span className="admin-president-summary__label">
+                        État
+                      </span>
+                      <span className="admin-president-summary__value">
+                        {presidentStatus.pendingActivation
+                          ? 'En attente d’activation'
+                          : president.isFormerPresident
+                          ? 'Mandat terminé'
+                          : president.isActive
+                          ? 'Actif'
+                          : 'Désactivé'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="admin-president-summary__item">
-                    <span className="admin-president-summary__label">
-                      Adresse e-mail
-                    </span>
-                    <span className="admin-president-summary__value">
-                      {president.email}
-                    </span>
+
+                  <div className="admin-form__footer">
+                    <p className="admin-form__note">
+                      Pour transférer la présidence, sélectionnez un membre
+                      étudiant actif déjà activé. L’ancienne présidente perdra
+                      définitivement son accès administratif tout en conservant
+                      son historique.
+                    </p>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--primary"
+                      onClick={handleOpenChangePresidentModal}
+                      disabled={actionAccountId !== null || isChangingPresident}
+                    >
+                      Changer de présidente
+                    </button>
                   </div>
-                  <div className="admin-president-summary__item">
-                    <span className="admin-president-summary__label">Rôle</span>
-                    <span className="admin-president-summary__value">
-                      {president.roleLabel}
-                    </span>
-                  </div>
-                  <div className="admin-president-summary__item">
-                    <span className="admin-president-summary__label">État</span>
-                    <span className="admin-president-summary__value">
-                      {presidentStatus.pendingActivation
-                        ? 'En attente d’activation'
-                        : president.isActive
-                        ? 'Actif'
-                        : 'Désactivé'}
-                    </span>
-                  </div>
-                </div>
+                </>
               )}
             </>
           )}
@@ -547,6 +646,9 @@ function AdminDashboardPage() {
                 {boardCounts.active} actif{boardCounts.active > 1 ? 's' : ''} ·{' '}
                 {boardCounts.disabled} désactivé
                 {boardCounts.disabled > 1 ? 's' : ''}
+                {boardCounts.former > 0
+                  ? ` · ${boardCounts.former} mandat${boardCounts.former > 1 ? 's' : ''} terminé${boardCounts.former > 1 ? 's' : ''}`
+                  : ''}
               </span>
             )}
           </div>
@@ -580,34 +682,49 @@ function AdminDashboardPage() {
                           En attente d’activation
                         </span>
                       )}
-                      <span
-                        className={`admin-status-pill ${
-                          account.isActive
-                            ? 'admin-status-pill--active'
-                            : 'admin-status-pill--disabled'
-                        }`}
-                      >
-                        {account.isActive ? 'Actif' : 'Désactivé'}
-                      </span>
-
-                      {account.isActive ? (
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--danger"
-                          disabled={actionAccountId !== null}
-                          onClick={() => setConfirmDeactivateAccount(account)}
-                        >
-                          {isBusy ? 'Traitement…' : 'Désactiver'}
-                        </button>
+                      {account.isFormerPresident ? (
+                        <>
+                          <span className="admin-status-pill admin-status-pill--former">
+                            Mandat terminé
+                          </span>
+                          <span className="admin-access-row__meta">
+                            Non réactivable
+                          </span>
+                        </>
                       ) : (
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--success"
-                          disabled={actionAccountId !== null}
-                          onClick={() => handleReactivate(account)}
-                        >
-                          {isBusy ? 'Traitement…' : 'Réactiver'}
-                        </button>
+                        <>
+                          <span
+                            className={`admin-status-pill ${
+                              account.isActive
+                                ? 'admin-status-pill--active'
+                                : 'admin-status-pill--disabled'
+                            }`}
+                          >
+                            {account.isActive ? 'Actif' : 'Désactivé'}
+                          </span>
+
+                          {account.isActive ? (
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--danger"
+                              disabled={actionAccountId !== null}
+                              onClick={() =>
+                                setConfirmDeactivateAccount(account)
+                              }
+                            >
+                              {isBusy ? 'Traitement…' : 'Désactiver'}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--success"
+                              disabled={actionAccountId !== null}
+                              onClick={() => handleReactivate(account)}
+                            >
+                              {isBusy ? 'Traitement…' : 'Réactiver'}
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </article>
@@ -617,6 +734,108 @@ function AdminDashboardPage() {
           )}
         </section>
       </main>
+
+      {/* Modale de changement de présidence */}
+      {changePresidentOpen && (
+        <div
+          className="admin-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-change-president-modal-title"
+        >
+          <form
+            className="admin-modal"
+            onSubmit={handleConfirmChangePresident}
+            noValidate
+          >
+            <h2
+              id="admin-change-president-modal-title"
+              className="admin-modal__title"
+            >
+              Changer de présidente ?
+            </h2>
+            {president && (
+              <p className="admin-modal__identity">
+                Présidente actuelle : {president.fullName} ({president.email})
+              </p>
+            )}
+            <p className="admin-modal__desc">
+              L’ancienne présidente perdra définitivement son accès
+              administratif (fin de mandat). Son compte et son historique seront
+              conservés. Le secrétaire et le trésorier ne sont pas modifiés.
+            </p>
+
+            {candidatesLoading ? (
+              <p className="admin-empty" role="status">
+                Chargement des membres éligibles…
+              </p>
+            ) : presidentCandidates.length === 0 ? (
+              <p className="admin-empty">
+                Aucun membre étudiant actif et activé n’est disponible pour
+                reprendre la présidence.
+              </p>
+            ) : (
+              <div className="admin-form__field">
+                <label
+                  htmlFor="admin-new-president-select"
+                  className="admin-form__label"
+                >
+                  Nouvelle présidente (membre étudiant actif) *
+                </label>
+                <select
+                  id="admin-new-president-select"
+                  className="admin-form__input"
+                  value={selectedCandidateId}
+                  onChange={(e) => {
+                    setSelectedCandidateId(e.target.value);
+                    if (changePresidentError) {
+                      setChangePresidentError('');
+                    }
+                  }}
+                  required
+                >
+                  {presidentCandidates.map((cand) => (
+                    <option key={cand.id} value={String(cand.id)}>
+                      {cand.fullName} · {cand.email}
+                      {cand.studentNumber ? ` (${cand.studentNumber})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {changePresidentError && (
+              <p className="admin-form__error" role="alert">
+                {changePresidentError}
+              </p>
+            )}
+
+            <div className="admin-modal__actions">
+              <button
+                type="button"
+                className="admin-btn admin-btn--outline"
+                disabled={isChangingPresident}
+                onClick={handleCloseChangePresidentModal}
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="admin-btn admin-btn--danger-solid"
+                disabled={
+                  isChangingPresident ||
+                  candidatesLoading ||
+                  presidentCandidates.length === 0
+                }
+              >
+                {isChangingPresident
+                  ? 'Transfert en cours…'
+                  : 'Confirmer le changement'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Modale de confirmation avant désactivation */}
       {confirmDeactivateAccount && (
