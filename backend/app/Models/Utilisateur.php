@@ -37,6 +37,7 @@ class Utilisateur extends Authenticatable
         'role',
         'statut_adhesion',
         'compte_actif',
+        'date_fin_mandat',
         'motif_revocation',
         'date_revocation',
         'demande_adhesion_id',
@@ -60,6 +61,7 @@ class Utilisateur extends Authenticatable
             'role' => Role::class,
             'statut_adhesion' => StatutAdhesion::class,
             'compte_actif' => 'boolean',
+            'date_fin_mandat' => 'datetime',
             'date_revocation' => 'datetime',
         ];
     }
@@ -88,13 +90,23 @@ class Utilisateur extends Authenticatable
         return $this->role === Role::ETUDIANT;
     }
 
+    public function hasEndedMandate(): bool
+    {
+        return $this->date_fin_mandat !== null;
+    }
+
+    public function isFormerPresident(): bool
+    {
+        return $this->role === Role::PRESIDENT && $this->hasEndedMandate();
+    }
+
     public function isAccountActive(): bool
     {
         if ($this->isAdmin()) {
             return true;
         }
 
-        return (bool) ($this->compte_actif ?? true);
+        return (bool) ($this->compte_actif ?? true) && ! $this->hasEndedMandate();
     }
 
     public function isRevoked(): bool

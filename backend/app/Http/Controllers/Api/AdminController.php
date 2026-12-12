@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ChangePresidentRequest;
 use App\Http\Requests\Admin\StoreInitialPresidentRequest;
 use App\Http\Resources\UtilisateurResource;
 use App\Models\Utilisateur;
@@ -55,6 +56,42 @@ class AdminController extends Controller
             'en_attente_activation' => true,
             'president' => $presidentPayload,
         ], 201);
+    }
+
+    public function listPresidentCandidates(Request $request): JsonResponse
+    {
+        Gate::authorize('changePresident', Utilisateur::class);
+
+        $candidates = $this->adminService->listEligiblePresidentCandidates(
+            search: $request->query('search'),
+        );
+
+        return response()->json([
+            'candidats' => UtilisateurResource::collection($candidates)->resolve($request),
+            'total' => $candidates->count(),
+        ], 200);
+    }
+
+    public function changePresident(ChangePresidentRequest $request): JsonResponse
+    {
+        Gate::authorize('changePresident', Utilisateur::class);
+
+        $validated = $request->validated();
+        $result = $this->adminService->changePresident(
+            newPresidentId: (int) $validated['nouveau_president_id'],
+        );
+
+        $former = $result['ancien_president'];
+        $current = $result['nouveau_president'];
+
+        return response()->json([
+            'message' => "La présidence a été transférée à {$current->prenom} {$current->nom}. L’accès de {$former->prenom} {$former->nom} a été définitivement désactivé.",
+            'ancien_president' => (new UtilisateurResource($former))->resolve($request),
+            'nouveau_president' => array_merge(
+                (new UtilisateurResource($current))->resolve($request),
+                ['en_attente_activation' => $this->adminService->hasPendingActivationToken($current->email)],
+            ),
+        ], 200);
     }
 
     public function listBoardAccess(Request $request): JsonResponse

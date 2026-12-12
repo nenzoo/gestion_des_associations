@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AnnonceController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BureauController;
 use App\Http\Controllers\Api\DemandeAdhesionController;
 use App\Http\Controllers\Api\EvenementController;
 use App\Http\Controllers\Api\InscriptionController;
@@ -86,10 +87,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
             Route::delete('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'destroy']);
         });
 
+        // Gestion du bureau — Nomination / remplacement Secrétaire et Trésorier (PRESIDENT uniquement)
+        Route::middleware('role:PRESIDENT')->prefix('bureau')->group(function (): void {
+            Route::get('/', [BureauController::class, 'index']);
+            Route::post('/nommer', [BureauController::class, 'assign']);
+        });
+
         // Administration système (ADMINISTRATEUR uniquement)
         Route::middleware('role:ADMINISTRATEUR')->prefix('admin')->group(function (): void {
             Route::get('/president-initial', [AdminController::class, 'initialPresidentStatus']);
             Route::post('/president-initial', [AdminController::class, 'storeInitialPresident']);
+            Route::get('/candidats-presidence', [AdminController::class, 'listPresidentCandidates']);
+            Route::post('/president/changer', [AdminController::class, 'changePresident']);
             Route::get('/acces', [AdminController::class, 'listBoardAccess']);
             Route::post('/acces/{utilisateur}/desactiver', [AdminController::class, 'deactivateBoardAccess']);
             Route::post('/acces/{utilisateur}/reactiver', [AdminController::class, 'reactivateBoardAccess']);

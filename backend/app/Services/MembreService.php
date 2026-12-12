@@ -15,10 +15,14 @@ use Illuminate\Support\Facades\Schema;
 
 class MembreService
 {
+    public function __construct(
+        private readonly BoardRoleLockService $lockService,
+    ) {}
+
     /**
      * @return array{
      *     membres: Collection<int, Utilisateur>,
-     *     counts: array{active: int, revoked: int, total: int}
+     *     counts: array{active: int, revoked: int, inactive_board: int, total: int}
      * }
      */
     public function list(?string $statut = null, ?string $search = null): array
@@ -38,7 +42,14 @@ class MembreService
                     field: 'statut',
                 );
             }
-            $filteredQuery->where('statut_adhesion', $parsedStatut);
+            if ($parsedStatut === StatutAdhesion::ACTIVE) {
+                $filteredQuery
+                    ->where('statut_adhesion', StatutAdhesion::ACTIVE)
+                    ->where('compte_actif', true)
+                    ->whereNull('date_fin_mandat');
+            } else {
+                $filteredQuery->where('statut_adhesion', $parsedStatut);
+            }
         }
 
         $cleanSearch = trim((string) $search);
@@ -57,15 +68,29 @@ class MembreService
             ->orderByDesc('id')
             ->get();
 
-        $activeCount = (clone $baseQuery)->where('statut_adhesion', StatutAdhesion::ACTIVE)->count();
-        $revokedCount = (clone $baseQuery)->where('statut_adhesion', StatutAdhesion::REVOQUEE)->count();
+        $activeCount = (clone $baseQuery)
+            ->where('statut_adhesion', StatutAdhesion::ACTIVE)
+            ->where('compte_actif', true)
+            ->whereNull('date_fin_mandat')
+            ->count();
+        $revokedCount = (clone $baseQuery)
+            ->where('statut_adhesion', StatutAdhesion::REVOQUEE)
+            ->count();
+        $inactiveBoardCount = (clone $baseQuery)
+            ->where(function ($subQuery): void {
+                $subQuery->where('compte_actif', false)
+                    ->orWhereNotNull('date_fin_mandat');
+            })
+            ->count();
+        $totalCount = (clone $baseQuery)->count();
 
         return [
             'membres' => $membres,
             'counts' => [
                 'active' => $activeCount,
                 'revoked' => $revokedCount,
-                'total' => $activeCount + $revokedCount,
+                'inactive_board' => $inactiveBoardCount,
+                'total' => $totalCount,
             ],
         ];
     }
@@ -85,58 +110,56 @@ class MembreService
             );
         }
 
-        return DB::transaction(function () use ($membre, $cleanMotif): array {
-            /** @var Utilisateur $lockedMembre */
-            $lockedMembre = Utilisateur::query()
-                ->whereKey($membre->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        return $this->lockService->runWithLock(function () use ($membre, $cleanMotif): array {
+            return DB::transaction(function () use ($membre, $cleanMotif): array {
+                /** @var Utilisateur $lockedMembre */
+                $lockedMembre = Utilisateur::query()
+                    ->whereKey($membre->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if (! $lockedMembre->isOrdinaryMember()) {
-                throw new BusinessRuleException(
-                    message: 'Les comptes du bureau (Présidence, Secrétariat, Trésorerie) et administrateurs ne peuvent pas être révoqués via cette action.',
-                    errorCode: 'BOARD_MEMBER_PROTECTED',
-                    statusCode: 403,
-                );
-            }
+                if (! $lockedMembre->isOrdinaryMember()) {
+                    throw new BusinessRuleException(
+                        message: 'Les comptes du bureau (Présidence, Secrétariat, Trésorerie) et administrateurs ne peuvent pas être révoqués via cette action.',
+                        errorCode: 'BOARD_MEMBER_PROTECTED',
+                        statusCode: 403,
+                    );
+                }
 
-            if ($lockedMembre->isRevoked()) {
-                throw new BusinessRuleException(
-                    message: 'Ce membre est déjà révoqué.',
-                    errorCode: 'ALREADY_REVOKED',
-                    statusCode: 409,
-                );
-            }
+                if ($lockedMembre->isRevoked()) {
+                    throw new BusinessRuleException(
+                        message: 'Ce membre est déjà révoqué.',
+                        errorCode: 'ALREADY_REVOKED',
+                        statusCode: 409,
+                    );
+                }
 
-            $lockedMembre->forceFill([
-                'statut_adhesion' => StatutAdhesion::REVOQUEE,
-                'motif_revocation' => $cleanMotif,
-                'date_revocation' => now(),
-                'remember_token' => null,
-            ])->save();
+                $lockedMembre->forceFill([
+                    'statut_adhesion' => StatutAdhesion::REVOQUEE,
+                    'motif_revocation' => $cleanMotif,
+                    'date_revocation' => now(),
+                    'remember_token' => null,
+                ])->save();
 
-            $cancelledCount = Inscription::query()
-                ->where('utilisateur_id', $lockedMembre->id)
-                ->where('statut', StatutInscription::ACTIVE)
-                ->whereHas('evenement', function ($query): void {
-                    $query->where('statut', StatutEvenement::A_VENIR)
-                        ->where('date_evenement', '>', now());
-                })
-                ->update([
-                    'statut' => StatutInscription::ANNULEE->value,
-                    'updated_at' => now(),
-                ]);
+                $cancelledCount = Inscription::query()
+                    ->where('utilisateur_id', $lockedMembre->id)
+                    ->where('statut', StatutInscription::ACTIVE)
+                    ->whereHas('evenement', function ($query): void {
+                        $query->where('statut', StatutEvenement::A_VENIR)
+                            ->where('date_evenement', '>', now());
+                    })
+                    ->update([
+                        'statut' => StatutInscription::ANNULEE->value,
+                        'updated_at' => now(),
+                    ]);
 
-            if (Schema::hasTable('sessions')) {
-                DB::table('sessions')
-                    ->where('user_id', $lockedMembre->id)
-                    ->delete();
-            }
+                $this->lockService->invalidateUserSessions($lockedMembre);
 
-            return [
-                'membre' => $lockedMembre->fresh(),
-                'cancelled_inscriptions_count' => $cancelledCount,
-            ];
+                return [
+                    'membre' => $lockedMembre->fresh(),
+                    'cancelled_inscriptions_count' => $cancelledCount,
+                ];
+            });
         });
     }
 

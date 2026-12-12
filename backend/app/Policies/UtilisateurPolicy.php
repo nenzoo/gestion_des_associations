@@ -41,9 +41,21 @@ class UtilisateurPolicy
         return $utilisateur->isAdmin();
     }
 
+    public function changePresident(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->isAdmin();
+    }
+
     public function manageBoardAccess(Utilisateur $utilisateur, Utilisateur $cible): bool
     {
         return $utilisateur->isAdmin() && $cible->isBoardMember();
+    }
+
+    public function manageBureauRoles(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->role === Role::PRESIDENT
+            && $utilisateur->isActiveMember()
+            && ! $utilisateur->hasEndedMandate();
     }
 
     private function canManageMembers(Utilisateur $utilisateur): bool

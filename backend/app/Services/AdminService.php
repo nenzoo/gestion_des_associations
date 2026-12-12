@@ -15,9 +15,13 @@ use Illuminate\Support\Str;
 
 class AdminService
 {
-    private const INITIAL_PRESIDENT_LOCK_NAME = 'clubmanager_initial_president_create';
+    public function __construct(
+        private readonly BoardRoleLockService $lockService,
+    ) {}
 
     /**
+     * Retourne toujours le président actuel (non terminé en priorité), jamais un ancien président désactivé.
+     *
      * @return array{
      *     initialized: bool,
      *     president: ?Utilisateur,
@@ -26,47 +30,44 @@ class AdminService
      */
     public function getInitialPresidentStatus(): array
     {
-        $president = Utilisateur::query()
+        $hasAnyPresident = Utilisateur::query()
             ->where('role', Role::PRESIDENT)
-            ->orderBy('id')
+            ->exists();
+
+        $currentPresident = Utilisateur::query()
+            ->where('role', Role::PRESIDENT)
+            ->whereNull('date_fin_mandat')
+            ->orderByDesc('compte_actif')
+            ->orderByDesc('id')
             ->first();
 
-        $pendingActivation = $president !== null && $this->hasPendingActivationToken($president->email);
+        if ($currentPresident === null && $hasAnyPresident) {
+            $currentPresident = Utilisateur::query()
+                ->where('role', Role::PRESIDENT)
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        $pendingActivation = $currentPresident !== null
+            && $this->lockService->hasPendingActivationToken($currentPresident->email);
 
         return [
-            'initialized' => $president !== null,
-            'president' => $president,
+            'initialized' => $hasAnyPresident,
+            'president' => $currentPresident,
             'en_attente_activation' => $pendingActivation,
         ];
     }
 
     /**
-     * Crée le compte initial unique de la Présidente avec sérialisation réelle sous MySQL 8.4
-     * (verrou nommé GET_LOCK/RELEASE_LOCK + transaction InnoDB + lockForUpdate).
+     * Crée le compte initial unique de la Présidente sous verrou MySQL partagé.
      *
      * @param  array<string, mixed>  $data
      * @return array{president: Utilisateur, en_attente_activation: bool}
      */
     public function createInitialPresident(array $data): array
     {
-        $isMysql = DB::connection()->getDriverName() === 'mysql';
-        $lockAcquired = false;
-
-        if ($isMysql) {
-            $row = DB::selectOne('SELECT GET_LOCK(?, 10) AS lck', [self::INITIAL_PRESIDENT_LOCK_NAME]);
-            $lockAcquired = ((int) ($row->lck ?? 0)) === 1;
-
-            if (! $lockAcquired) {
-                throw new BusinessRuleException(
-                    message: 'Une création du compte Présidente initial est déjà en cours. Réessayez dans un instant.',
-                    errorCode: 'INITIALIZATION_BUSY',
-                    statusCode: 409,
-                );
-            }
-        }
-
-        try {
-            $result = DB::transaction(function () use ($data): array {
+        $result = $this->lockService->runWithLock(function () use ($data): array {
+            return DB::transaction(function () use ($data): array {
                 $existingPresident = Utilisateur::query()
                     ->where('role', Role::PRESIDENT)
                     ->lockForUpdate()
@@ -115,6 +116,7 @@ class AdminService
                     'role' => Role::PRESIDENT,
                     'statut_adhesion' => StatutAdhesion::ACTIVE,
                     'compte_actif' => true,
+                    'date_fin_mandat' => null,
                     'demande_adhesion_id' => null,
                 ]);
 
@@ -125,11 +127,7 @@ class AdminService
                     'activation_token' => $activationToken,
                 ];
             });
-        } finally {
-            if ($isMysql && $lockAcquired) {
-                DB::selectOne('SELECT RELEASE_LOCK(?) AS rel', [self::INITIAL_PRESIDENT_LOCK_NAME]);
-            }
-        }
+        });
 
         $result['president']->notify(
             new InitialPresidentActivationNotification($result['activation_token'])
@@ -142,12 +140,139 @@ class AdminService
     }
 
     /**
-     * Liste uniquement les comptes du bureau (PRESIDENT, SECRETAIRE, TRESORIER) et leur état.
+     * Liste les membres étudiants éligibles pour reprendre la présidence :
+     * role = ETUDIANT, statut_adhesion = ACTIVE, compte_actif = true, compte activé (sans token en attente).
+     *
+     * @return Collection<int, Utilisateur>
+     */
+    public function listEligiblePresidentCandidates(?string $search = null): Collection
+    {
+        $query = Utilisateur::query()
+            ->where('role', Role::ETUDIANT)
+            ->where('statut_adhesion', StatutAdhesion::ACTIVE)
+            ->where('compte_actif', true)
+            ->whereNull('date_fin_mandat');
+
+        if (Schema::hasTable('password_reset_tokens')) {
+            $query->whereNotExists(function ($subQuery): void {
+                $subQuery->select(DB::raw(1))
+                    ->from('password_reset_tokens')
+                    ->whereRaw('LOWER(password_reset_tokens.email) = LOWER(utilisateurs.email)');
+            });
+        }
+
+        $cleanSearch = trim((string) $search);
+        if ($cleanSearch !== '') {
+            $like = '%'.mb_strtolower($cleanSearch).'%';
+            $query->where(function ($subQuery) use ($like): void {
+                $subQuery->whereRaw('LOWER(nom) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(prenom) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(numero_etudiant, \'\')) LIKE ?', [$like]);
+            });
+        }
+
+        return $query
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Transfère la présidence vers un étudiant actif existant :
+     * - L'ancien président conserve son rôle PRESIDENT, son statut ACTIVE et son historique,
+     *   mais son mandat est terminé (compte_actif = false, date_fin_mandat = now()) et ses sessions sont purgées.
+     * - Le candidat existant est promu à PRESIDENT (aucun compte créé, secrétaire/trésorier inchangés).
+     *
+     * @return array{ancien_president: Utilisateur, nouveau_president: Utilisateur}
+     */
+    public function changePresident(int $newPresidentId): array
+    {
+        return $this->lockService->runWithLock(function () use ($newPresidentId): array {
+            return DB::transaction(function () use ($newPresidentId): array {
+                $currentPresidents = Utilisateur::query()
+                    ->where('role', Role::PRESIDENT)
+                    ->whereNull('date_fin_mandat')
+                    ->lockForUpdate()
+                    ->orderByDesc('compte_actif')
+                    ->orderByDesc('id')
+                    ->get();
+
+                if ($currentPresidents->isEmpty()) {
+                    throw new BusinessRuleException(
+                        message: 'Aucun compte Présidente actuel n’est initialisé. Créez d’abord le compte initial de la Présidente.',
+                        errorCode: 'PRESIDENT_NOT_INITIALIZED',
+                        statusCode: 409,
+                    );
+                }
+
+                /** @var ?Utilisateur $lockedCandidate */
+                $lockedCandidate = Utilisateur::query()
+                    ->whereKey($newPresidentId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lockedCandidate === null) {
+                    throw new BusinessRuleException(
+                        message: 'Le membre sélectionné est introuvable.',
+                        errorCode: 'CANDIDATE_NOT_FOUND',
+                        statusCode: 404,
+                        field: 'nouveau_president_id',
+                    );
+                }
+
+                try {
+                    $this->lockService->assertEligibleStudentCandidate($lockedCandidate);
+                } catch (BusinessRuleException $e) {
+                    throw new BusinessRuleException(
+                        message: $e->getMessage(),
+                        errorCode: $e->errorCode,
+                        statusCode: $e->statusCode,
+                        field: 'nouveau_president_id',
+                    );
+                }
+
+                $endedAt = now();
+                /** @var Utilisateur $primaryFormer */
+                $primaryFormer = $currentPresidents->first();
+
+                foreach ($currentPresidents as $formerPresident) {
+                    $formerPresident->forceFill([
+                        'compte_actif' => false,
+                        'date_fin_mandat' => $endedAt,
+                        'remember_token' => null,
+                    ])->save();
+
+                    $this->lockService->invalidateUserSessions($formerPresident);
+                }
+
+                $lockedCandidate->forceFill([
+                    'role' => Role::PRESIDENT,
+                    'statut_adhesion' => StatutAdhesion::ACTIVE,
+                    'compte_actif' => true,
+                    'date_fin_mandat' => null,
+                    'remember_token' => null,
+                ])->save();
+
+                $this->lockService->invalidateUserSessions($lockedCandidate);
+
+                return [
+                    'ancien_president' => $primaryFormer->fresh(),
+                    'nouveau_president' => $lockedCandidate->fresh(),
+                ];
+            });
+        });
+    }
+
+    /**
+     * Liste uniquement les comptes du bureau (PRESIDENT, SECRETAIRE, TRESORIER),
+     * en distinguant les titulaires actuels des anciens présidents dont le mandat est terminé.
      *
      * @return array{
      *     comptes: Collection<int, Utilisateur>,
      *     pending_emails: array<string, bool>,
-     *     counts: array{active: int, disabled: int, total: int}
+     *     counts: array{active: int, disabled: int, former: int, total: int}
      * }
      */
     public function listBoardAccounts(): array
@@ -162,7 +287,12 @@ class AdminService
             ->whereIn('role', array_keys($roleOrder))
             ->orderBy('id')
             ->get()
-            ->sortBy(fn (Utilisateur $u): array => [$roleOrder[$u->role->value] ?? 99, $u->id])
+            ->sortBy(function (Utilisateur $u) use ($roleOrder): array {
+                // Les anciens présidents (mandat terminé) apparaissent en fin de liste
+                $mandateGroup = $u->hasEndedMandate() ? 2 : 1;
+
+                return [$mandateGroup, $roleOrder[$u->role->value] ?? 99, $u->id];
+            })
             ->values();
 
         $pendingEmails = [];
@@ -177,8 +307,11 @@ class AdminService
             }
         }
 
+        $formerCount = $comptes->filter(fn (Utilisateur $u): bool => $u->isFormerPresident())->count();
         $activeCount = $comptes->filter(fn (Utilisateur $u): bool => $u->isAccountActive())->count();
-        $disabledCount = $comptes->count() - $activeCount;
+        $disabledCount = $comptes->filter(
+            fn (Utilisateur $u): bool => ! $u->isAccountActive() && ! $u->isFormerPresident()
+        )->count();
 
         return [
             'comptes' => $comptes,
@@ -186,6 +319,7 @@ class AdminService
             'counts' => [
                 'active' => $activeCount,
                 'disabled' => $disabledCount,
+                'former' => $formerCount,
                 'total' => $comptes->count(),
             ],
         ];
@@ -193,91 +327,114 @@ class AdminService
 
     public function deactivateBoardAccount(Utilisateur $target): Utilisateur
     {
-        return DB::transaction(function () use ($target): Utilisateur {
-            /** @var Utilisateur $locked */
-            $locked = Utilisateur::query()
-                ->whereKey($target->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        return $this->lockService->runWithLock(function () use ($target): Utilisateur {
+            return DB::transaction(function () use ($target): Utilisateur {
+                /** @var Utilisateur $locked */
+                $locked = Utilisateur::query()
+                    ->whereKey($target->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if (! $locked->isBoardMember()) {
-                throw new BusinessRuleException(
-                    message: 'Seuls les comptes du bureau (Présidente, Secrétaire, Trésorier) peuvent être désactivés depuis l’espace Administration.',
-                    errorCode: 'TARGET_ROLE_NOT_ALLOWED',
-                    statusCode: 403,
-                );
-            }
+                if (! $locked->isBoardMember()) {
+                    throw new BusinessRuleException(
+                        message: 'Seuls les comptes du bureau (Présidente, Secrétaire, Trésorier) peuvent être désactivés depuis l’espace Administration.',
+                        errorCode: 'TARGET_ROLE_NOT_ALLOWED',
+                        statusCode: 403,
+                    );
+                }
 
-            if (! $locked->isAccountActive()) {
-                throw new BusinessRuleException(
-                    message: 'Ce compte du bureau est déjà désactivé.',
-                    errorCode: 'ALREADY_DISABLED',
-                    statusCode: 409,
-                );
-            }
+                if ($locked->isFormerPresident()) {
+                    throw new BusinessRuleException(
+                        message: 'Le mandat de cet ancien président est déjà terminé et son accès est définitivement désactivé.',
+                        errorCode: 'MANDATE_ENDED',
+                        statusCode: 409,
+                    );
+                }
 
-            // Indépendant de statut_adhesion : ne modifie jamais le rôle ni l'historique d'adhésion/révocation
-            $locked->forceFill([
-                'compte_actif' => false,
-                'remember_token' => null,
-            ])->save();
+                if (! $locked->isAccountActive()) {
+                    throw new BusinessRuleException(
+                        message: 'Ce compte du bureau est déjà désactivé.',
+                        errorCode: 'ALREADY_DISABLED',
+                        statusCode: 409,
+                    );
+                }
 
-            if (Schema::hasTable('sessions')) {
-                DB::table('sessions')
-                    ->where('user_id', $locked->id)
-                    ->delete();
-            }
+                // Désactivation temporaire indépendante de statut_adhesion et date_fin_mandat
+                $locked->forceFill([
+                    'compte_actif' => false,
+                    'remember_token' => null,
+                ])->save();
 
-            if (Schema::hasTable('personal_access_tokens')) {
-                $locked->tokens()->delete();
-            }
+                $this->lockService->invalidateUserSessions($locked);
 
-            return $locked->fresh();
+                return $locked->fresh();
+            });
         });
     }
 
     public function reactivateBoardAccount(Utilisateur $target): Utilisateur
     {
-        return DB::transaction(function () use ($target): Utilisateur {
-            /** @var Utilisateur $locked */
-            $locked = Utilisateur::query()
-                ->whereKey($target->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        return $this->lockService->runWithLock(function () use ($target): Utilisateur {
+            return DB::transaction(function () use ($target): Utilisateur {
+                /** @var Utilisateur $locked */
+                $locked = Utilisateur::query()
+                    ->whereKey($target->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if (! $locked->isBoardMember()) {
-                throw new BusinessRuleException(
-                    message: 'Seuls les comptes du bureau (Présidente, Secrétaire, Trésorier) peuvent être réactivés depuis l’espace Administration.',
-                    errorCode: 'TARGET_ROLE_NOT_ALLOWED',
-                    statusCode: 403,
-                );
-            }
+                if (! $locked->isBoardMember()) {
+                    throw new BusinessRuleException(
+                        message: 'Seuls les comptes du bureau (Présidente, Secrétaire, Trésorier) peuvent être réactivés depuis l’espace Administration.',
+                        errorCode: 'TARGET_ROLE_NOT_ALLOWED',
+                        statusCode: 403,
+                    );
+                }
 
-            if ($locked->isAccountActive()) {
-                throw new BusinessRuleException(
-                    message: 'Ce compte du bureau est déjà actif.',
-                    errorCode: 'ALREADY_ACTIVE',
-                    statusCode: 409,
-                );
-            }
+                if ($locked->isFormerPresident()) {
+                    throw new BusinessRuleException(
+                        message: 'Impossible de réactiver cet ancien président : son mandat est terminé.',
+                        errorCode: 'MANDATE_ENDED',
+                        statusCode: 409,
+                    );
+                }
 
-            // Réactivation sans changement de rôle et sans altérer les historiques existants
-            $locked->forceFill([
-                'compte_actif' => true,
-            ])->save();
+                if ($locked->isAccountActive()) {
+                    throw new BusinessRuleException(
+                        message: 'Ce compte du bureau est déjà actif.',
+                        errorCode: 'ALREADY_ACTIVE',
+                        statusCode: 409,
+                    );
+                }
 
-            return $locked->fresh();
+                if ($locked->role === Role::PRESIDENT) {
+                    $otherActivePresident = Utilisateur::query()
+                        ->where('role', Role::PRESIDENT)
+                        ->where('compte_actif', true)
+                        ->whereNull('date_fin_mandat')
+                        ->where('id', '!=', $locked->id)
+                        ->lockForUpdate()
+                        ->exists();
+
+                    if ($otherActivePresident) {
+                        throw new BusinessRuleException(
+                            message: 'Un autre compte Présidente est déjà actif. Il ne peut y avoir qu’un seul président actif simultanément.',
+                            errorCode: 'ACTIVE_PRESIDENT_ALREADY_EXISTS',
+                            statusCode: 409,
+                        );
+                    }
+                }
+
+                $locked->forceFill([
+                    'compte_actif' => true,
+                ])->save();
+
+                return $locked->fresh();
+            });
         });
     }
 
     public function hasPendingActivationToken(string $email): bool
     {
-        if (! Schema::hasTable('password_reset_tokens')) {
-            return false;
-        }
-
-        return DB::table('password_reset_tokens')
-            ->where('email', mb_strtolower(trim($email)))
-            ->exists();
+        return $this->lockService->hasPendingActivationToken($email);
     }
 }
