@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Evenement;
 
 use App\Models\Evenement;
+use App\Services\CoverImageStorageService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,6 +12,23 @@ class UpdateEvenementRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        foreach (['publier', 'supprimer_image'] as $boolField) {
+            if ($this->has($boolField)) {
+                $raw = $this->input($boolField);
+                if (is_string($raw)) {
+                    $normalized = strtolower(trim($raw));
+                    if ($normalized === 'true') {
+                        $this->merge([$boolField => true]);
+                    } elseif ($normalized === 'false') {
+                        $this->merge([$boolField => false]);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -27,6 +45,9 @@ class UpdateEvenementRequest extends FormRequest
             'categorie' => ['sometimes', 'nullable', 'string', Rule::in(Evenement::ALLOWED_CATEGORIES)],
             'capacite_max' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000'],
             'tarif' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
+            'image' => CoverImageStorageService::validationRules(),
+            'supprimer_image' => ['sometimes', 'boolean'],
+            'image_path' => ['prohibited'],
         ];
     }
 
@@ -35,12 +56,12 @@ class UpdateEvenementRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return array_merge([
             'titre.required' => 'Le titre de l’événement est obligatoire.',
             'categorie.in' => 'La catégorie sélectionnée est invalide.',
             'capacite_max.min' => 'La capacité maximale doit être supérieure ou égale à 1.',
             'tarif.min' => 'Le tarif doit être supérieur ou égal à 0 €.',
             'tarif.regex' => 'Le tarif doit comporter au maximum 2 décimales.',
-        ];
+        ], CoverImageStorageService::validationMessages());
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Annonce;
 
 use App\Models\Annonce;
+use App\Services\CoverImageStorageService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +32,8 @@ class StoreAnnonceRequest extends FormRequest
             'titre' => ['required', 'string', 'min:3', 'max:255'],
             'categorie' => ['required', 'string', Rule::in(Annonce::ALLOWED_CATEGORIES)],
             'contenu' => ['required', 'string', 'min:10', 'max:5000'],
+            'image' => CoverImageStorageService::validationRules(),
+            'image_path' => ['prohibited'],
         ];
     }
 
@@ -39,7 +42,7 @@ class StoreAnnonceRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return array_merge([
             'titre.required' => 'Le titre de l’annonce est obligatoire.',
             'titre.min' => 'Le titre de l’annonce doit contenir au moins 3 caractères.',
             'titre.max' => 'Le titre de l’annonce ne peut pas dépasser 255 caractères.',
@@ -48,6 +51,6 @@ class StoreAnnonceRequest extends FormRequest
             'contenu.required' => 'Le contenu de l’annonce est obligatoire.',
             'contenu.min' => 'Le contenu de l’annonce doit contenir au moins 10 caractères.',
             'contenu.max' => 'Le contenu de l’annonce ne peut pas dépasser 5000 caractères.',
-        ];
+        ], CoverImageStorageService::validationMessages());
     }
 }

@@ -35,6 +35,7 @@ class Evenement extends Model
         'date_evenement',
         'lieu',
         'categorie',
+        'image_path',
         'capacite_max',
         'tarif',
         'statut',

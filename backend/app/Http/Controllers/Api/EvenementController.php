@@ -80,6 +80,7 @@ class EvenementController extends Controller
         $evenement = $this->evenementService->create(
             author: $request->user(),
             data: $request->validated(),
+            image: $request->file('image'),
         );
 
         $message = $evenement->isDraft()
@@ -98,12 +99,15 @@ class EvenementController extends Controller
 
         $validated = $request->validated();
         $publish = (bool) ($validated['publier'] ?? false);
+        $removeImage = (bool) ($validated['supprimer_image'] ?? false);
         $wasDraft = $evenement->isDraft();
 
         $updated = $this->evenementService->update(
             evenement: $evenement,
             data: $validated,
             publish: $publish,
+            image: $request->file('image'),
+            removeImage: $removeImage,
         );
 
         $message = ($wasDraft && $publish)

@@ -10,10 +10,14 @@ use App\Models\Inscription;
 use App\Models\Utilisateur;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 class EvenementService
 {
+    public function __construct(
+        private readonly CoverImageStorageService $coverImageStorage,
+    ) {}
     /**
      * Catalogue public / étudiant : n'expose jamais les BROUILLON.
      *
@@ -165,7 +169,7 @@ class EvenementService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(Utilisateur $author, array $data): Evenement
+    public function create(Utilisateur $author, array $data, ?UploadedFile $image = null): Evenement
     {
         $isDraft = ($data['statut'] ?? null) === StatutEvenement::BROUILLON->value
             || (bool) ($data['en_brouillon'] ?? false);
@@ -185,23 +189,35 @@ class EvenementService
             );
         }
 
-        $evenement = Evenement::create([
-            'titre' => trim((string) $data['titre']),
-            'description' => trim((string) ($data['description'] ?? '')),
-            'date_evenement' => $dateEvenement,
-            'lieu' => trim((string) ($data['lieu'] ?? '')),
-            'categorie' => isset($data['categorie']) && trim((string) $data['categorie']) !== ''
-                ? trim((string) $data['categorie'])
-                : null,
-            'capacite_max' => isset($data['capacite_max']) && $data['capacite_max'] !== null
-                ? (int) $data['capacite_max']
-                : 1,
-            'tarif' => isset($data['tarif']) && $data['tarif'] !== null
-                ? $this->normalizeDecimalTarif($data['tarif'])
-                : '0.00',
-            'statut' => $statut,
-            'utilisateur_id' => $author->id,
-        ]);
+        $storedImagePath = $image !== null
+            ? $this->coverImageStorage->store($image, CoverImageStorageService::DIRECTORY_EVENEMENTS)
+            : null;
+
+        try {
+            $evenement = Evenement::create([
+                'titre' => trim((string) $data['titre']),
+                'description' => trim((string) ($data['description'] ?? '')),
+                'date_evenement' => $dateEvenement,
+                'lieu' => trim((string) ($data['lieu'] ?? '')),
+                'categorie' => isset($data['categorie']) && trim((string) $data['categorie']) !== ''
+                    ? trim((string) $data['categorie'])
+                    : null,
+                'image_path' => $storedImagePath,
+                'capacite_max' => isset($data['capacite_max']) && $data['capacite_max'] !== null
+                    ? (int) $data['capacite_max']
+                    : 1,
+                'tarif' => isset($data['tarif']) && $data['tarif'] !== null
+                    ? $this->normalizeDecimalTarif($data['tarif'])
+                    : '0.00',
+                'statut' => $statut,
+                'utilisateur_id' => $author->id,
+            ]);
+        } catch (\Throwable $e) {
+            if ($storedImagePath !== null) {
+                $this->coverImageStorage->delete($storedImagePath);
+            }
+            throw $e;
+        }
 
         return $evenement->loadCount(['activeInscriptions', 'inscriptions']);
     }
@@ -209,93 +225,136 @@ class EvenementService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Evenement $evenement, array $data, bool $publish = false): Evenement
-    {
-        return DB::transaction(function () use ($evenement, $data, $publish): Evenement {
-            /** @var Evenement $locked */
-            $locked = Evenement::query()
-                ->whereKey($evenement->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+    public function update(
+        Evenement $evenement,
+        array $data,
+        bool $publish = false,
+        ?UploadedFile $image = null,
+        bool $removeImage = false,
+    ): Evenement {
+        $newImagePath = $image !== null
+            ? $this->coverImageStorage->store($image, CoverImageStorageService::DIRECTORY_EVENEMENTS)
+            : null;
 
-            if ($locked->isCancelled()) {
-                throw new BusinessRuleException(
-                    message: 'Un événement annulé ne peut plus être modifié.',
-                    errorCode: 'CANCELLED_EVENT_IMMUTABLE',
-                    statusCode: 422,
-                );
+        $previousImagePath = null;
+        $nextImagePath = null;
+
+        try {
+            $updated = DB::transaction(function () use (
+                $evenement,
+                $data,
+                $publish,
+                $newImagePath,
+                $removeImage,
+                &$previousImagePath,
+                &$nextImagePath,
+            ): Evenement {
+                /** @var Evenement $locked */
+                $locked = Evenement::query()
+                    ->whereKey($evenement->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($locked->isCancelled()) {
+                    throw new BusinessRuleException(
+                        message: 'Un événement annulé ne peut plus être modifié.',
+                        errorCode: 'CANCELLED_EVENT_IMMUTABLE',
+                        statusCode: 422,
+                    );
+                }
+
+                if ($locked->isPast() && ! $locked->isDraft()) {
+                    throw new BusinessRuleException(
+                        message: 'Un événement déjà passé ou terminé ne peut plus être modifié.',
+                        errorCode: 'PAST_EVENT_IMMUTABLE',
+                        statusCode: 422,
+                    );
+                }
+
+                $nextTitre = array_key_exists('titre', $data)
+                    ? trim((string) $data['titre'])
+                    : $locked->titre;
+                $nextDescription = array_key_exists('description', $data)
+                    ? trim((string) ($data['description'] ?? ''))
+                    : $locked->description;
+                $nextLieu = array_key_exists('lieu', $data)
+                    ? trim((string) ($data['lieu'] ?? ''))
+                    : $locked->lieu;
+                $nextCategorie = array_key_exists('categorie', $data)
+                    ? ($data['categorie'] !== null && trim((string) $data['categorie']) !== ''
+                        ? trim((string) $data['categorie'])
+                        : null)
+                    : $locked->categorie;
+                $nextDate = array_key_exists('date_evenement', $data) && $data['date_evenement'] !== null
+                    ? Carbon::parse($data['date_evenement'])
+                    : $locked->date_evenement;
+                $nextCapacite = array_key_exists('capacite_max', $data) && $data['capacite_max'] !== null
+                    ? (int) $data['capacite_max']
+                    : $locked->capacite_max;
+                $nextTarif = array_key_exists('tarif', $data) && $data['tarif'] !== null
+                    ? $this->normalizeDecimalTarif($data['tarif'])
+                    : number_format((float) $locked->tarif, 2, '.', '');
+
+                $willBePublished = ($locked->isDraft() && $publish)
+                    || $locked->statut === StatutEvenement::A_VENIR;
+
+                if ($willBePublished) {
+                    $this->assertCompleteForPublication(
+                        titre: $nextTitre,
+                        description: $nextDescription,
+                        lieu: $nextLieu,
+                        categorie: $nextCategorie,
+                        dateEvenement: $nextDate,
+                        capaciteMax: $nextCapacite,
+                        requireFutureDate: ($locked->isDraft() && $publish) || array_key_exists('date_evenement', $data),
+                    );
+                }
+
+                $activeRegistrations = $locked->activeInscriptions()->count();
+                if ($nextCapacite < $activeRegistrations) {
+                    throw new BusinessRuleException(
+                        message: "La capacité ne peut pas être inférieure au nombre d’inscrits actuels ({$activeRegistrations}).",
+                        errorCode: 'CAPACITY_BELOW_REGISTRATIONS',
+                        statusCode: 422,
+                        field: 'capacite_max',
+                    );
+                }
+
+                $previousImagePath = $locked->image_path;
+                if ($newImagePath !== null) {
+                    $nextImagePath = $newImagePath;
+                } elseif ($removeImage) {
+                    $nextImagePath = null;
+                } else {
+                    $nextImagePath = $previousImagePath;
+                }
+
+                $locked->update([
+                    'titre' => $nextTitre,
+                    'description' => $nextDescription,
+                    'date_evenement' => $nextDate,
+                    'lieu' => $nextLieu,
+                    'categorie' => $nextCategorie,
+                    'image_path' => $nextImagePath,
+                    'capacite_max' => $nextCapacite,
+                    'tarif' => $nextTarif,
+                    'statut' => ($locked->isDraft() && $publish) ? StatutEvenement::A_VENIR : $locked->statut,
+                ]);
+
+                return $locked->fresh()->loadCount(['activeInscriptions', 'inscriptions']);
+            });
+        } catch (\Throwable $e) {
+            if ($newImagePath !== null) {
+                $this->coverImageStorage->delete($newImagePath);
             }
+            throw $e;
+        }
 
-            if ($locked->isPast() && ! $locked->isDraft()) {
-                throw new BusinessRuleException(
-                    message: 'Un événement déjà passé ou terminé ne peut plus être modifié.',
-                    errorCode: 'PAST_EVENT_IMMUTABLE',
-                    statusCode: 422,
-                );
-            }
+        if ($previousImagePath !== null && $previousImagePath !== $nextImagePath) {
+            $this->coverImageStorage->delete($previousImagePath);
+        }
 
-            $nextTitre = array_key_exists('titre', $data)
-                ? trim((string) $data['titre'])
-                : $locked->titre;
-            $nextDescription = array_key_exists('description', $data)
-                ? trim((string) ($data['description'] ?? ''))
-                : $locked->description;
-            $nextLieu = array_key_exists('lieu', $data)
-                ? trim((string) ($data['lieu'] ?? ''))
-                : $locked->lieu;
-            $nextCategorie = array_key_exists('categorie', $data)
-                ? ($data['categorie'] !== null && trim((string) $data['categorie']) !== ''
-                    ? trim((string) $data['categorie'])
-                    : null)
-                : $locked->categorie;
-            $nextDate = array_key_exists('date_evenement', $data) && $data['date_evenement'] !== null
-                ? Carbon::parse($data['date_evenement'])
-                : $locked->date_evenement;
-            $nextCapacite = array_key_exists('capacite_max', $data) && $data['capacite_max'] !== null
-                ? (int) $data['capacite_max']
-                : $locked->capacite_max;
-            $nextTarif = array_key_exists('tarif', $data) && $data['tarif'] !== null
-                ? $this->normalizeDecimalTarif($data['tarif'])
-                : number_format((float) $locked->tarif, 2, '.', '');
-
-            $willBePublished = ($locked->isDraft() && $publish)
-                || $locked->statut === StatutEvenement::A_VENIR;
-
-            if ($willBePublished) {
-                $this->assertCompleteForPublication(
-                    titre: $nextTitre,
-                    description: $nextDescription,
-                    lieu: $nextLieu,
-                    categorie: $nextCategorie,
-                    dateEvenement: $nextDate,
-                    capaciteMax: $nextCapacite,
-                    requireFutureDate: ($locked->isDraft() && $publish) || array_key_exists('date_evenement', $data),
-                );
-            }
-
-            $activeRegistrations = $locked->activeInscriptions()->count();
-            if ($nextCapacite < $activeRegistrations) {
-                throw new BusinessRuleException(
-                    message: "La capacité ne peut pas être inférieure au nombre d’inscrits actuels ({$activeRegistrations}).",
-                    errorCode: 'CAPACITY_BELOW_REGISTRATIONS',
-                    statusCode: 422,
-                    field: 'capacite_max',
-                );
-            }
-
-            $locked->update([
-                'titre' => $nextTitre,
-                'description' => $nextDescription,
-                'date_evenement' => $nextDate,
-                'lieu' => $nextLieu,
-                'categorie' => $nextCategorie,
-                'capacite_max' => $nextCapacite,
-                'tarif' => $nextTarif,
-                'statut' => ($locked->isDraft() && $publish) ? StatutEvenement::A_VENIR : $locked->statut,
-            ]);
-
-            return $locked->fresh()->loadCount(['activeInscriptions', 'inscriptions']);
-        });
+        return $updated;
     }
 
     /**
@@ -355,7 +414,9 @@ class EvenementService
 
     public function delete(Evenement $evenement): void
     {
-        DB::transaction(function () use ($evenement): void {
+        $imagePathToDelete = null;
+
+        DB::transaction(function () use ($evenement, &$imagePathToDelete): void {
             /** @var Evenement $locked */
             $locked = Evenement::query()
                 ->whereKey($evenement->id)
@@ -370,8 +431,13 @@ class EvenementService
                 );
             }
 
+            $imagePathToDelete = $locked->image_path;
             $locked->delete();
         });
+
+        if ($imagePathToDelete !== null) {
+            $this->coverImageStorage->delete($imagePathToDelete);
+        }
     }
 
     private function assertCompleteForPublication(

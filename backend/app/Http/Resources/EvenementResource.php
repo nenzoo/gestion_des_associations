@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Evenement;
+use App\Services\CoverImageStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -31,6 +32,10 @@ class EvenementResource extends JsonResource
             'date_evenement' => $this->date_evenement?->toIso8601String(),
             'lieu' => $this->lieu,
             'categorie' => $this->categorie,
+            'image_path' => $this->image_path,
+            'image_url' => $this->image_path !== null
+                ? app(CoverImageStorageService::class)->publicUrl($this->image_path)
+                : null,
             'capacite_max' => $this->capacite_max,
             'tarif' => (string) ($this->tarif ?? '0.00'),
             'statut' => $this->statut->value,

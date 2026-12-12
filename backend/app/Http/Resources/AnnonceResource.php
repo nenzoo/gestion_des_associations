@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Annonce;
+use App\Services\CoverImageStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -34,6 +35,10 @@ class AnnonceResource extends JsonResource
             'id' => $this->id,
             'titre' => $this->titre,
             'categorie' => $this->categorie,
+            'image_path' => $this->image_path,
+            'image_url' => $this->image_path !== null
+                ? app(CoverImageStorageService::class)->publicUrl($this->image_path)
+                : null,
             'contenu' => $this->contenu,
             'date_publication' => $this->date_publication?->toIso8601String(),
             'utilisateur_id' => $this->utilisateur_id,

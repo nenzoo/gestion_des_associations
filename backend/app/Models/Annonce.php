@@ -29,6 +29,7 @@ class Annonce extends Model
     protected $fillable = [
         'titre',
         'categorie',
+        'image_path',
         'contenu',
         'date_publication',
         'utilisateur_id',

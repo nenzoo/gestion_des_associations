@@ -59,6 +59,7 @@ class AnnonceController extends Controller
         $annonce = $this->annonceService->create(
             author: $request->user(),
             data: $request->validated(),
+            image: $request->file('image'),
         );
 
         return response()->json([
@@ -71,9 +72,13 @@ class AnnonceController extends Controller
     {
         Gate::authorize('update', $annonce);
 
+        $validated = $request->validated();
+
         $updated = $this->annonceService->update(
             annonce: $annonce,
-            data: $request->validated(),
+            data: $validated,
+            image: $request->file('image'),
+            removeImage: (bool) ($validated['supprimer_image'] ?? false),
         );
 
         return response()->json([
