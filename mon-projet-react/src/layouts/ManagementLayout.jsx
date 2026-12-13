@@ -9,7 +9,7 @@ import {
 import { ROLES } from '../data/authMockData';
 import { useAuth } from '../context/AuthContext';
 import { fetchMembershipRequests } from '../services/membershipApiService';
-import sparklesIcon from '../assets/icons/sparkles.svg';
+import EliteLogo from '../components/EliteLogo';
 import sunIcon from '../assets/icons/sun.svg';
 import moonIcon from '../assets/icons/moon.svg';
 import bellIcon from '../assets/icons/bell.svg';
@@ -389,28 +389,7 @@ function ManagementLayout() {
           className="management-layout__brand"
           data-node-id="2:59172"
         >
-          <span
-            className="management-layout__brand-symbol"
-            data-node-id="2:59173"
-          >
-            <img
-              src={sparklesIcon}
-              alt=""
-              className="management-layout__brand-icon"
-            />
-          </span>
-          <span
-            className="management-layout__brand-name"
-            data-node-id="2:59175"
-          >
-            ELITE
-          </span>
-          <span
-            className="management-layout__brand-campus"
-            data-node-id="2:59176"
-          >
-            AGADIR
-          </span>
+          <EliteLogo size="sm" showCampus />
         </Link>
 
         {/* Sous-titre université (2:59177) */}
@@ -500,15 +479,7 @@ function ManagementLayout() {
             className="management-layout__mobile-brand"
             data-node-id="2:59336"
           >
-            <span className="management-layout__brand-symbol">
-              <img
-                src={sparklesIcon}
-                alt=""
-                className="management-layout__brand-icon"
-              />
-            </span>
-            <span className="management-layout__brand-name">ELITE</span>
-            <span className="management-layout__brand-campus">AGADIR</span>
+            <EliteLogo size="sm" showCampus />
           </Link>
 
           {/* Outils barre supérieure (2:59205 / 2:59341) */}

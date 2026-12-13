@@ -4,11 +4,6 @@ import AuthSplitShell from './AuthSplitShell';
 import { MEMBERSHIP_STATUS, ROLES } from '../../data/authMockData';
 import { useAuth } from '../../context/AuthContext';
 import { getInitialLoginForm } from '../../services/authService';
-import logInIcon from '../../assets/icons/log-in.svg';
-import eyeOffIcon from '../../assets/icons/eye-off.svg';
-import checkIcon from '../../assets/icons/check.svg';
-import arrowRightIcon from '../../assets/icons/arrow-right.svg';
-import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
 
 const DEV_TEST_PROFILES = [
   {
@@ -20,22 +15,92 @@ const DEV_TEST_PROFILES = [
     email: 'sarah.lefevre@univ-lyon2.fr',
   },
   {
-    label: 'Emma Martin (Présidente · president@uiz.ma)',
+    label: 'Présidente · president@uiz.ma',
     email: 'president@uiz.ma',
   },
   {
-    label: 'Léa Moreau (Secrétaire · secretaire@uiz.ma)',
+    label: 'Secrétaire · secretaire@uiz.ma',
     email: 'secretaire@uiz.ma',
   },
   {
-    label: 'Adam Benali (Trésorier · tresorier@uiz.ma)',
+    label: 'Trésorier · tresorier@uiz.ma',
     email: 'tresorier@uiz.ma',
   },
   {
-    label: 'Admin système (admin@uiz.ma)',
+    label: 'Admin · admin@uiz.ma',
     email: 'admin@uiz.ma',
   },
 ];
+
+function EyeToggleIcon({ visible }) {
+  if (visible) {
+    return (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M2 12C3.8 8.3 7.6 6 12 6C16.4 6 20.2 8.3 22 12C20.2 15.7 16.4 18 12 18C7.6 18 3.8 15.7 2 12Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle
+          cx="12"
+          cy="12"
+          r="3"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 3L21 21M10.58 10.58A2 2 0 0 0 13.42 13.42M9.88 5.09A10.94 10.94 0 0 1 12 4.9C16.5 4.9 20.3 7.4 22 11.2C21.3 12.7 20.3 14.1 19.1 15.1M6.61 6.61C4.62 7.86 3.04 9.69 2 11.9C3.7 15.7 7.5 18.2 12 18.2C13.55 18.2 15.03 17.88 16.36 17.3"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckMarkIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 14 14"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 7.2L5.5 10.2L11.5 3.8"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function getDefaultRouteForRole(role) {
   if (role === ROLES.ADMIN) {
@@ -144,25 +209,135 @@ function LoginPage() {
   };
 
   return (
-    <AuthSplitShell>
-      {/* Présentation du formulaire (2:58422 & 2:58459) */}
-      <div className="auth-intro">
-        <div className="auth-intro__badge-icon">
-          <img src={logInIcon} alt="" className="auth-intro__icon" />
-        </div>
-        <h2 className="auth-intro__title">Heureux de te revoir.</h2>
-        <p className="auth-intro__subtitle">
-          Connecte-toi à ton espace ELITE, le point de départ de ta vie
-          associative.
+    <AuthSplitShell variant="login" size="sm">
+      <div className="auth-panel__header">
+        <h1 className="auth-panel__title">Connexion</h1>
+        <p className="auth-panel__subtitle">
+          Accédez à votre espace ELITE.
         </p>
       </div>
 
-      {/* Sélecteur de profils de développement local uniquement */}
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <div className="auth-field">
+          <label className="auth-field__label" htmlFor="login-email">
+            E-mail de connexion
+          </label>
+          <div
+            className={`auth-input-wrapper ${
+              errorMessage ? 'auth-input-wrapper--error' : ''
+            }`}
+          >
+            <input
+              id="login-email"
+              type="email"
+              className="auth-input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="prenom.nom@edu.uiz.ac.ma ou fonction@uiz.ma"
+              autoComplete="email"
+              required
+            />
+          </div>
+          <p className="auth-field__hint">
+            Étudiants : adresse personnelle · Responsables : adresse @uiz.ma.
+          </p>
+        </div>
+
+        <div className="auth-field">
+          <label className="auth-field__label" htmlFor="login-password">
+            Mot de passe
+          </label>
+          <div className="auth-input-wrapper">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              className="auth-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="auth-password-toggle"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={
+                showPassword
+                  ? 'Masquer le mot de passe'
+                  : 'Afficher le mot de passe'
+              }
+            >
+              <EyeToggleIcon visible={showPassword} />
+            </button>
+          </div>
+        </div>
+
+        <div className="auth-options-row">
+          <label className="auth-checkbox-label" htmlFor="login-remember">
+            <input
+              id="login-remember"
+              type="checkbox"
+              className="auth-checkbox-input"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
+            <span
+              className={`auth-checkbox-box ${
+                rememberMe ? 'auth-checkbox-box--checked' : ''
+              }`}
+            >
+              {rememberMe && <CheckMarkIcon />}
+            </span>
+            <span className="auth-checkbox-text">Rester connecté</span>
+          </label>
+
+          <button
+            type="button"
+            className="auth-forgot-link"
+            onClick={() =>
+              setFeedbackMessage(
+                'Les liens d’activation et de récupération sont envoyés exclusivement sur votre adresse e-mail personnelle. Contactez l’administration ELITE en cas de besoin.'
+              )
+            }
+          >
+            Mot de passe oublié ?
+          </button>
+        </div>
+
+        {errorMessage && (
+          <div className="auth-banner auth-banner--error" role="alert">
+            <p className="auth-banner__text">{errorMessage}</p>
+          </div>
+        )}
+
+        {feedbackMessage && (
+          <div className="auth-banner auth-banner--info" role="status">
+            <p className="auth-banner__text">{feedbackMessage}</p>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          className="auth-primary-btn"
+          disabled={isSubmitting}
+        >
+          <span>{isSubmitting ? 'Connexion en cours…' : 'Se connecter'}</span>
+        </button>
+
+        <p className="auth-switch-text">
+          Pas encore membre ?{' '}
+          <Link to="/adhesion" className="auth-switch-inline-link">
+            Demander une adhésion
+          </Link>
+        </p>
+      </form>
+
       {import.meta.env.DEV && (
-        <div className="auth-demo-profiles">
-          <span className="auth-demo-profiles__title">
-            COMPTES LOCAUX DE TEST (DÉVELOPPEMENT)
-          </span>
+        <details className="auth-dev-drawer">
+          <summary className="auth-dev-drawer__summary">
+            Comptes locaux de test (développement)
+          </summary>
           <div className="auth-demo-profiles__list">
             {DEV_TEST_PROFILES.map((profile) => {
               const isSelected =
@@ -185,146 +360,8 @@ function LoginPage() {
               );
             })}
           </div>
-        </div>
+        </details>
       )}
-
-      <form className="auth-form" onSubmit={handleSubmit} noValidate>
-        {/* Champ · E-mail universitaire (2:58427 & 2:58464) */}
-        <div className="auth-field">
-          <label className="auth-field__label" htmlFor="login-email">
-            E-mail de connexion
-          </label>
-          <div
-            className={`auth-input-wrapper auth-input-wrapper--active ${
-              errorMessage ? 'auth-input-wrapper--error' : ''
-            }`}
-          >
-            <input
-              id="login-email"
-              type="email"
-              className="auth-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="prenom.nom@edu.uiz.ac.ma ou fonction@uiz.ma"
-              required
-            />
-          </div>
-          <p className="auth-field__hint">
-            Étudiants : adresse personnelle · Responsables ELITE : adresse
-            institutionnelle (@uiz.ma).
-          </p>
-        </div>
-
-        {/* Champ · Mot de passe (2:58431 & 2:58468) */}
-        <div className="auth-field">
-          <label className="auth-field__label" htmlFor="login-password">
-            Mot de passe
-          </label>
-          <div className="auth-input-wrapper">
-            <input
-              id="login-password"
-              type={showPassword ? 'text' : 'password'}
-              className="auth-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              required
-            />
-            <button
-              type="button"
-              className="auth-password-toggle"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={
-                showPassword
-                  ? 'Masquer le mot de passe'
-                  : 'Afficher le mot de passe'
-              }
-            >
-              <img
-                src={eyeOffIcon}
-                alt=""
-                className="auth-password-toggle__icon"
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* Options de connexion (2:58436 & 2:58473) */}
-        <div className="auth-options-row">
-          <label className="auth-checkbox-label" htmlFor="login-remember">
-            <input
-              id="login-remember"
-              type="checkbox"
-              className="auth-checkbox-input"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-            />
-            <span
-              className={`auth-checkbox-box ${
-                rememberMe ? 'auth-checkbox-box--checked' : ''
-              }`}
-            >
-              {rememberMe && (
-                <img src={checkIcon} alt="" className="auth-checkbox-icon" />
-              )}
-            </span>
-            <span className="auth-checkbox-text">
-              Rester connecté sur cet appareil
-            </span>
-          </label>
-
-          <button
-            type="button"
-            className="auth-forgot-link"
-            onClick={() =>
-              setFeedbackMessage(
-                'Les liens d’activation et de récupération sont envoyés exclusivement sur votre adresse e-mail personnelle. Contactez l’administration ELITE en cas de besoin.'
-              )
-            }
-          >
-            Mot de passe oublié ?
-          </button>
-        </div>
-
-        {errorMessage && (
-          <p className="auth-field__error" role="alert">
-            {errorMessage}
-          </p>
-        )}
-
-        {feedbackMessage && (
-          <div className="auth-banner auth-banner--success" role="status">
-            <img
-              src={circleCheckGreenIcon}
-              alt=""
-              className="auth-banner__icon"
-            />
-            <p className="auth-banner__text">{feedbackMessage}</p>
-          </div>
-        )}
-
-        {/* Bouton · Se connecter (2:58442 & 2:58479) */}
-        <button
-          type="submit"
-          className="auth-primary-btn"
-          disabled={isSubmitting}
-        >
-          <img src={arrowRightIcon} alt="" className="auth-primary-btn__icon" />
-          <span>{isSubmitting ? 'Connexion en cours…' : 'Se connecter'}</span>
-        </button>
-
-        {/* Liens bas de carte (2:58445 & 2:58446) */}
-        <p className="auth-Switch-text">
-          Pas encore membre ?{' '}
-          <Link to="/adhesion" className="auth-switch-inline-link">
-            Adhérer à l’association
-          </Link>
-        </p>
-
-        <p className="auth-meta-note">
-          Connexion sécurisée · Ton rôle détermine ton espace.
-        </p>
-      </form>
     </AuthSplitShell>
   );
 }

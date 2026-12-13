@@ -23,12 +23,10 @@
 }
 
 .footer__brand {
-  font-size: var(--text-lg-sm);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: 0.14em;
-  line-height: 1.2;
-  color: var(--color-text-primary);
-  margin-bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  margin-bottom: 6px;
 }
 
 .footer__line {

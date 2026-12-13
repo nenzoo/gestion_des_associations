@@ -7,7 +7,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import sparklesIcon from '../assets/icons/sparkles.svg';
+import EliteLogo from '../components/EliteLogo';
 import sunIcon from '../assets/icons/sun.svg';
 import moonIcon from '../assets/icons/moon.svg';
 import bellIcon from '../assets/icons/bell.svg';
@@ -207,22 +207,7 @@ function StudentLayout() {
       >
         {/* Identité Agora (2:58661) */}
         <Link to="/" className="student-layout__brand" data-node-id="2:58661">
-          <span
-            className="student-layout__brand-symbol"
-            data-node-id="2:58662"
-          >
-            <img
-              src={sparklesIcon}
-              alt=""
-              className="student-layout__brand-icon"
-            />
-          </span>
-          <span className="student-layout__brand-name" data-node-id="2:58664">
-            ELITE
-          </span>
-          <span className="student-layout__brand-campus" data-node-id="2:58665">
-            AGADIR
-          </span>
+          <EliteLogo size="sm" showCampus />
         </Link>
 
         {/* Sous-titre université (2:58666) */}
@@ -302,15 +287,7 @@ function StudentLayout() {
             className="student-layout__mobile-brand"
             data-node-id="2:58762"
           >
-            <span className="student-layout__brand-symbol">
-              <img
-                src={sparklesIcon}
-                alt=""
-                className="student-layout__brand-icon"
-              />
-            </span>
-            <span className="student-layout__brand-name">ELITE</span>
-            <span className="student-layout__brand-campus">AGADIR</span>
+            <EliteLogo size="sm" showCampus />
           </Link>
 
           {/* Outils barre supérieure (2:58688 / 2:58767) */}

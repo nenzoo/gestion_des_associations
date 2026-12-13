@@ -2,11 +2,55 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AuthSplitShell from './AuthSplitShell';
 import { activateAccountPassword } from '../../services/authService';
-import lockKeyholeIcon from '../../assets/icons/lock-keyhole.svg';
-import eyeOffIcon from '../../assets/icons/eye-off.svg';
-import arrowRightIcon from '../../assets/icons/arrow-right.svg';
-import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
-import infoIcon from '../../assets/icons/info.svg';
+
+function EyeToggleIcon({ visible }) {
+  if (visible) {
+    return (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M2 12C3.8 8.3 7.6 6 12 6C16.4 6 20.2 8.3 22 12C20.2 15.7 16.4 18 12 18C7.6 18 3.8 15.7 2 12Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle
+          cx="12"
+          cy="12"
+          r="3"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 3L21 21M10.58 10.58A2 2 0 0 0 13.42 13.42M9.88 5.09A10.94 10.94 0 0 1 12 4.9C16.5 4.9 20.3 7.4 22 11.2C21.3 12.7 20.3 14.1 19.1 15.1M6.61 6.61C4.62 7.86 3.04 9.69 2 11.9C3.7 15.7 7.5 18.2 12 18.2C13.55 18.2 15.03 17.88 16.36 17.3"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function ActivateAccountPage() {
   const [searchParams] = useSearchParams();
@@ -32,13 +76,13 @@ function ActivateAccountPage() {
     const cleanEmail = email.trim().toLowerCase();
     if (!hasValidTokenParam) {
       setErrorMessage(
-        'Ce lien d’activation est incomplet ou invalide. Ouvre le lien complet reçu par e-mail.'
+        'Ce lien d’activation est incomplet ou invalide. Ouvrez le lien complet reçu par e-mail.'
       );
       return;
     }
 
     if (!cleanEmail) {
-      setErrorMessage('Merci de renseigner ton adresse e-mail universitaire.');
+      setErrorMessage('Merci de renseigner votre adresse e-mail.');
       return;
     }
 
@@ -76,53 +120,38 @@ function ActivateAccountPage() {
   };
 
   return (
-    <AuthSplitShell>
-      <div className="auth-intro">
-        <div className="auth-intro__badge-icon">
-          <img src={lockKeyholeIcon} alt="" className="auth-intro__icon" />
-        </div>
-        <h2 className="auth-intro__title">Active ton compte membre.</h2>
-        <p className="auth-intro__subtitle">
-          Définis ton mot de passe personnel pour accéder à ton espace ELITE et
-          t’inscrire aux événements.
+    <AuthSplitShell variant="login" size="sm">
+      <div className="auth-panel__header">
+        <h1 className="auth-panel__title">Activation du compte</h1>
+        <p className="auth-panel__subtitle">
+          Définissez votre mot de passe pour accéder à votre espace ELITE.
         </p>
       </div>
 
       {!hasValidTokenParam && !successMessage && (
         <div className="auth-banner auth-banner--error" role="alert">
-          <img src={infoIcon} alt="" className="auth-banner__icon" />
           <p className="auth-banner__text">
             Aucun jeton d’activation valide n’a été détecté dans cette adresse.
-            Utilise le lien complet reçu après acceptation de ton adhésion.
+            Utilisez le lien complet reçu par e-mail.
           </p>
         </div>
       )}
 
       {successMessage ? (
-        <>
-          <div className="auth-banner auth-banner--success" role="status">
-            <img
-              src={circleCheckGreenIcon}
-              alt=""
-              className="auth-banner__icon"
-            />
+        <div className="auth-actions-stack">
+          <div className="auth-banner auth-banner--info" role="status">
             <p className="auth-banner__text">{successMessage}</p>
           </div>
 
           <Link to="/connexion" className="auth-primary-btn">
-            <img
-              src={arrowRightIcon}
-              alt=""
-              className="auth-primary-btn__icon"
-            />
-            <span>Se connecter à mon espace</span>
+            Se connecter à mon espace
           </Link>
-        </>
+        </div>
       ) : (
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <div className="auth-field">
             <label className="auth-field__label" htmlFor="activate-email">
-              E-mail universitaire *
+              E-mail *
             </label>
             <div className="auth-input-wrapper">
               <input
@@ -163,11 +192,7 @@ function ActivateAccountPage() {
                     : 'Afficher le mot de passe'
                 }
               >
-                <img
-                  src={eyeOffIcon}
-                  alt=""
-                  className="auth-password-toggle__icon"
-                />
+                <EyeToggleIcon visible={showPassword} />
               </button>
             </div>
             <p className="auth-field__hint">
@@ -203,19 +228,15 @@ function ActivateAccountPage() {
                     : 'Afficher la confirmation'
                 }
               >
-                <img
-                  src={eyeOffIcon}
-                  alt=""
-                  className="auth-password-toggle__icon"
-                />
+                <EyeToggleIcon visible={showConfirmation} />
               </button>
             </div>
           </div>
 
           {errorMessage && (
-            <p className="auth-field__error" role="alert">
-              {errorMessage}
-            </p>
+            <div className="auth-banner auth-banner--error" role="alert">
+              <p className="auth-banner__text">{errorMessage}</p>
+            </div>
           )}
 
           <button
@@ -223,11 +244,6 @@ function ActivateAccountPage() {
             className="auth-primary-btn"
             disabled={isSubmitting || !hasValidTokenParam}
           >
-            <img
-              src={arrowRightIcon}
-              alt=""
-              className="auth-primary-btn__icon"
-            />
             <span>
               {isSubmitting
                 ? 'Activation en cours…'
@@ -235,7 +251,7 @@ function ActivateAccountPage() {
             </span>
           </button>
 
-          <p className="auth-Switch-text">
+          <p className="auth-switch-text">
             Compte déjà activé ?{' '}
             <Link to="/connexion" className="auth-switch-inline-link">
               Se connecter

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchPublicInstitutionalContacts } from '../services/publicService';
+import EliteLogo from './EliteLogo';
 import './Footer.css';
 
 function Footer() {
@@ -22,7 +23,9 @@ function Footer() {
     <footer className="footer">
       <div className="footer__inner">
         <div className="footer__identity">
-          <p className="footer__brand">ELITE</p>
+          <Link to="/" className="footer__brand" aria-label="ELITE — Accueil">
+            <EliteLogo size="sm" showCampus={false} />
+          </Link>
           <p className="footer__line">
             Association étudiante · Centre d’Excellence IT d’Agadir
           </p>

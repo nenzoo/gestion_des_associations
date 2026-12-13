@@ -1,5 +1,6 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import EliteLogo from './EliteLogo';
 import './Navbar.css';
 
 function MenuToggleIcon({ open }) {
@@ -70,11 +71,11 @@ function Navbar() {
     >
       <div className="navbar__container">
         <Link to="/" className="navbar__brand" onClick={closeMenu}>
-          <span className="navbar__logo-mark" aria-hidden="true">
-            E
-          </span>
-          <span className="navbar__logo-text">ELITE</span>
-          <span className="navbar__logo-campus">AGADIR</span>
+          <EliteLogo
+            size="md"
+            variant={isOverlayHero ? 'inverse' : 'default'}
+            showCampus
+          />
         </Link>
 
         <nav className="navbar__links" aria-label="Navigation principale">

@@ -10,7 +10,7 @@ import {
   fetchPresidentCandidates,
   reactivateBoardAccountApi,
 } from '../../services/adminApiService';
-import sparklesIcon from '../../assets/icons/sparkles.svg';
+import EliteLogo from '../../components/EliteLogo';
 import './AdminDashboardPage.css';
 
 const INITIAL_PRESIDENT_FORM = {
@@ -279,14 +279,7 @@ function AdminDashboardPage() {
       <header className="admin-topbar">
         <div className="admin-topbar__inner">
           <Link to="/admin" className="admin-topbar__brand">
-            <span className="admin-topbar__logo-symbol">
-              <img
-                src={sparklesIcon}
-                alt=""
-                className="admin-topbar__logo-icon"
-              />
-            </span>
-            <span className="admin-topbar__logo-text">ELITE</span>
+            <EliteLogo size="sm" showCampus={false} />
             <span className="admin-topbar__badge">Administration</span>
           </Link>
 

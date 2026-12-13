@@ -5,10 +5,27 @@ import {
   getInitialMembershipForm,
   submitMembershipRequest,
 } from '../../services/authService';
-import heartHandshakeIcon from '../../assets/icons/heart-handshake.svg';
-import checkIcon from '../../assets/icons/check.svg';
-import infoIcon from '../../assets/icons/info.svg';
-import arrowRightIcon from '../../assets/icons/arrow-right.svg';
+
+function CheckMarkIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 14 14"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 7.2L5.5 10.2L11.5 3.8"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function MembershipRequestPage() {
   const navigate = useNavigate();
@@ -88,21 +105,16 @@ function MembershipRequestPage() {
   };
 
   return (
-    <AuthSplitShell>
-      {/* Présentation du formulaire (2:58226 & 2:58273) */}
-      <div className="auth-intro">
-        <div className="auth-intro__badge-icon">
-          <img src={heartHandshakeIcon} alt="" className="auth-intro__icon" />
-        </div>
-        <h2 className="auth-intro__title">Bienvenue dans l’aventure.</h2>
-        <p className="auth-intro__subtitle">
-          Demande ton adhésion à ELITE. Le bureau vérifie ton statut étudiant
-          sous 48 h.
+    <AuthSplitShell variant="membership" size="md">
+      <div className="auth-panel__header">
+        <h1 className="auth-panel__title">Demande d’adhésion</h1>
+        <p className="auth-panel__subtitle">
+          Rejoignez ELITE au Centre d’Excellence IT d’Agadir. Le bureau vérifie
+          votre statut étudiant sous 48 h.
         </p>
       </div>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
-        {/* Identité : Nom * & Prénom * (2:58231 & 2:58278) */}
         <div className="auth-row-2">
           <div className="auth-field">
             <label className="auth-field__label" htmlFor="req-lastname">
@@ -115,7 +127,8 @@ function MembershipRequestPage() {
                 className="auth-input"
                 value={formData.lastName}
                 onChange={handleChange('lastName')}
-                placeholder="Laurent"
+                placeholder="Bennani"
+                autoComplete="family-name"
                 required
               />
             </div>
@@ -132,14 +145,14 @@ function MembershipRequestPage() {
                 className="auth-input"
                 value={formData.firstName}
                 onChange={handleChange('firstName')}
-                placeholder="Manon"
+                placeholder="Salma"
+                autoComplete="given-name"
                 required
               />
             </div>
           </div>
         </div>
 
-        {/* Champ · E-mail universitaire * (2:58240 & 2:58287) */}
         <div className="auth-field">
           <label className="auth-field__label" htmlFor="req-email">
             E-mail universitaire *
@@ -152,15 +165,16 @@ function MembershipRequestPage() {
               value={formData.email}
               onChange={handleChange('email')}
               placeholder="prenom.nom@edu.uiz.ac.ma"
+              autoComplete="email"
               required
             />
           </div>
           <p className="auth-field__hint">
-            Ton lien d’activation sera envoyé à cette adresse.
+            Votre lien d’activation de compte sera envoyé à cette adresse après
+            validation.
           </p>
         </div>
 
-        {/* Champ · Numéro étudiant * (2:58245 & 2:58292) */}
         <div className="auth-field">
           <label className="auth-field__label" htmlFor="req-student-number">
             Numéro étudiant *
@@ -178,11 +192,10 @@ function MembershipRequestPage() {
             />
           </div>
           <p className="auth-field__hint">
-            8 chiffres · Présent sur ta carte étudiante.
+            8 chiffres · Présent sur votre carte étudiante.
           </p>
         </div>
 
-        {/* Consentement (2:58250 & 2:58297) */}
         <label className="auth-checkbox-label" htmlFor="req-consent">
           <input
             id="req-consent"
@@ -196,47 +209,39 @@ function MembershipRequestPage() {
               formData.acceptedTerms ? 'auth-checkbox-box--checked' : ''
             }`}
           >
-            {formData.acceptedTerms && (
-              <img src={checkIcon} alt="" className="auth-checkbox-icon" />
-            )}
+            {formData.acceptedTerms && <CheckMarkIcon />}
           </span>
           <span className="auth-checkbox-text">
-            J’accepte les statuts de l’association et la politique de
-            confidentialité. Mes données servent uniquement à la gestion de mon
-            adhésion.
+            J’accepte les statuts d’ELITE et la politique de confidentialité.
+            Mes données servent uniquement à la gestion de mon adhésion.
           </span>
         </label>
 
-        {/* Message d'information cotisation (2:58254 & 2:58301) */}
         <div className="auth-banner auth-banner--info">
-          <img src={infoIcon} alt="" className="auth-banner__icon" />
           <p className="auth-banner__text">
-            Cotisation annuelle : 10 DH. Les modalités de paiement te seront
-            transmises après acceptation.
+            Cotisation annuelle : <strong>10 DH</strong>. Les modalités de
+            règlement sont communiquées après acceptation de votre demande.
           </p>
         </div>
 
         {errorMessage && (
-          <p className="auth-field__error" role="alert">
-            {errorMessage}
-          </p>
+          <div className="auth-banner auth-banner--error" role="alert">
+            <p className="auth-banner__text">{errorMessage}</p>
+          </div>
         )}
 
-        {/* Bouton · Envoyer ma demande (2:58257 & 2:58304) */}
         <button
           type="submit"
           className="auth-primary-btn"
           disabled={isSubmitting}
         >
-          <img src={arrowRightIcon} alt="" className="auth-primary-btn__icon" />
           <span>
             {isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'}
           </span>
         </button>
 
-        {/* Pied de formulaire (2:58260 & 2:58307) */}
-        <p className="auth-required-note">
-          * Champs obligatoires · Déjà membre ?{' '}
+        <p className="auth-switch-text">
+          Déjà membre ?{' '}
           <Link to="/connexion" className="auth-switch-inline-link">
             Se connecter
           </Link>

@@ -2,9 +2,6 @@ import { Link, useLocation } from 'react-router-dom';
 import AuthSplitShell from './AuthSplitShell';
 import { MEMBERSHIP_STATUS } from '../../data/authMockData';
 import { getLatestMembershipRequest } from '../../services/authService';
-import circleCheckVioletIcon from '../../assets/icons/circle-check-violet.svg';
-import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
-import infoIcon from '../../assets/icons/info.svg';
 
 function MembershipSentPage() {
   const location = useLocation();
@@ -21,24 +18,16 @@ function MembershipSentPage() {
 
   if (!request) {
     return (
-      <AuthSplitShell>
-        <div className="auth-intro">
-          <div className="auth-intro__badge-icon">
-            <img
-              src={circleCheckVioletIcon}
-              alt=""
-              className="auth-intro__icon"
-            />
-          </div>
-          <h2 className="auth-intro__title">Suivi de demande d’adhésion</h2>
-          <p className="auth-intro__subtitle">
+      <AuthSplitShell variant="membership" size="sm">
+        <div className="auth-panel__header">
+          <h1 className="auth-panel__title">Suivi de demande</h1>
+          <p className="auth-panel__subtitle">
             Aucune demande active n’a pu être identifiée dans cette session.
-            Connecte-toi avec tes identifiants ou dépose une demande d’adhésion.
+            Connectez-vous ou déposez une demande d’adhésion.
           </p>
         </div>
 
-        <div className="auth-banner auth-banner--error" role="status">
-          <img src={infoIcon} alt="" className="auth-banner__icon" />
+        <div className="auth-banner auth-banner--info" role="status">
           <p className="auth-banner__text">
             Pour protéger la confidentialité des candidatures, le suivi de
             dossier nécessite une connexion ou une soumission directe depuis le
@@ -46,13 +35,14 @@ function MembershipSentPage() {
           </p>
         </div>
 
-        <Link to="/connexion" className="auth-primary-btn">
-          Se connecter pour suivre mon dossier
-        </Link>
-
-        <Link to="/adhesion" className="auth-ghost-btn">
-          Déposer une demande d’adhésion
-        </Link>
+        <div className="auth-actions-stack">
+          <Link to="/connexion" className="auth-primary-btn">
+            Se connecter
+          </Link>
+          <Link to="/adhesion" className="auth-ghost-btn">
+            Déposer une demande d’adhésion
+          </Link>
+        </div>
       </AuthSplitShell>
     );
   }
@@ -65,100 +55,81 @@ function MembershipSentPage() {
   const isDenied = isRefused || isRevoked;
 
   return (
-    <AuthSplitShell>
-      {/* Présentation de la confirmation (2:58335 & 2:58371) */}
-      <div className="auth-intro">
-        <div className="auth-intro__badge-icon">
-          <img
-            src={circleCheckVioletIcon}
-            alt=""
-            className="auth-intro__icon"
-          />
-        </div>
-        <h2 className="auth-intro__title">
+    <AuthSplitShell variant="membership" size="md">
+      <div className="auth-panel__header">
+        <span
+          className={`auth-status-badge ${
+            isDenied
+              ? 'auth-status-badge--refused'
+              : 'auth-status-badge--pending'
+          }`}
+        >
+          {status}
+        </span>
+        <h1 className="auth-panel__title">
           {isRevoked
-            ? `Accès membre révoqué, ${firstName}`
+            ? `Accès révoqué, ${firstName}`
             : isRefused
             ? `Demande non retenue, ${firstName}`
-            : `C’est envoyé, ${firstName} !`}
-        </h2>
-        <p className="auth-intro__subtitle">
+            : `Demande envoyée, ${firstName}`}
+        </h1>
+        <p className="auth-panel__subtitle">
           {isRevoked
-            ? 'Ton accès à l’espace membre a été retiré par le bureau. Contacte l’association pour plus d’informations.'
+            ? 'Votre accès à l’espace membre a été retiré par le bureau. Contactez l’association pour plus d’informations.'
             : isRefused
-            ? 'Ta demande d’adhésion n’a pas pu être validée par le bureau. L’accès à l’espace membre n’est pas disponible.'
-            : 'Ta demande d’adhésion a bien été reçue. On a hâte de te rencontrer.'}
+            ? 'Votre demande d’adhésion n’a pas pu être validée par le bureau.'
+            : 'Votre demande d’adhésion a bien été enregistrée.'}
         </p>
       </div>
 
-      {/* Badge de statut EN_ATTENTE, REFUSEE ou REVOQUEE (2:58340 & 2:58376) */}
-      <span
-        className={`auth-status-badge ${
-          isDenied
-            ? 'auth-status-badge--refused'
-            : 'auth-status-badge--pending'
-        }`}
-      >
-        {status}
-      </span>
-
-      {/* Prochaines étapes (2:58342 & 2:58378) */}
       <div className="auth-steps-box">
         <div className="auth-step-item">
           <p className="auth-step-item__title">1. Vérification par le bureau</p>
           <p className="auth-step-item__desc">
-            Nous vérifions ton statut étudiant sous 48 h.
+            Vérification de votre statut étudiant sous 48 h.
           </p>
         </div>
 
         <div className="auth-step-item">
-          <p className="auth-step-item__title">2. Un e-mail pour la suite</p>
+          <p className="auth-step-item__title">2. Lien d’activation</p>
           <p className="auth-step-item__desc">
-            Si ta demande est acceptée, tu recevras un lien pour créer ton mot
-            de passe.
+            Après acceptation, vous recevrez un lien pour définir votre mot de
+            passe.
           </p>
         </div>
 
         <div className="auth-step-item">
-          <p className="auth-step-item__title">3. Bienvenue chez ELITE</p>
+          <p className="auth-step-item__title">3. Accès à ELITE</p>
           <p className="auth-step-item__desc">
-            Connecte-toi et inscris-toi aux événements.
+            Connectez-vous pour participer aux événements et ateliers.
           </p>
         </div>
       </div>
 
-      {/* Message de retour (2:58352 & 2:58388) */}
       {isDenied ? (
         <div className="auth-banner auth-banner--error" role="status">
-          <img src={infoIcon} alt="" className="auth-banner__icon" />
           <p className="auth-banner__text">
             Statut du dossier associé à {email} : {status}. Seuls les membres
-            actifs au statut ACCEPTEE peuvent accéder à l’espace étudiant.
+            actifs peuvent accéder à l’espace étudiant.
           </p>
         </div>
       ) : (
-        <div className="auth-banner auth-banner--success" role="status">
-          <img
-            src={circleCheckGreenIcon}
-            alt=""
-            className="auth-banner__icon"
-          />
+        <div className="auth-banner auth-banner--info" role="status">
           <p className="auth-banner__text">
-            Confirmation envoyée à {email}. Pense à vérifier tes courriers
-            indésirables.
+            Dossier enregistré pour <strong>{email}</strong>. Pensez à vérifier
+            vos courriers indésirables.
           </p>
         </div>
       )}
 
-      {/* Bouton · Découvrir les événements (2:58355 & 2:58391) */}
-      <Link to="/evenements" className="auth-primary-btn">
-        Découvrir les événements
-      </Link>
-
-      {/* Bouton · Retour à l’accueil (2:58357 & 2:58393) */}
-      <Link to="/" className="auth-ghost-btn">
-        Retour à l’accueil
-      </Link>
+      <div className="auth-actions-stack">
+        <Link to="/evenements" className="auth-primary-btn">
+          Découvrir les événements
+        </Link>
+        <Link to="/" className="auth-ghost-btn">
+          Retour à l’accueil
+        </Link>
+      </div>
     </AuthSplitShell>
   );
 }
