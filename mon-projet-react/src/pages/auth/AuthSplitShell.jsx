@@ -38,7 +38,7 @@ function AuthSplitShell({ children, variant = 'login', size = 'sm' }) {
       <main className="auth-stage__main">
         <section className={`auth-panel auth-panel--${size}`}>
           <div className="auth-panel__brand">
-            <EliteLogo size="md" variant="default" showCampus={false} />
+            <EliteLogo size="md" variant="inverse" showCampus={false} />
           </div>
           {children}
         </section>
