@@ -4,12 +4,14 @@ import { ROLES } from '../../data/authMockData';
 import { useAuth } from '../../context/AuthContext';
 import {
   buildTreasuryCsv,
+  fetchTreasuryAuditLogs,
   fetchTreasuryOverview,
 } from '../../services/treasuryApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import downloadIcon from '../../assets/icons/download.svg';
 import TreasuryTransactionModal from './TreasuryTransactionModal';
 import TreasuryDeleteModal from './TreasuryDeleteModal';
+import TreasuryRegularizeModal from './TreasuryRegularizeModal';
 import '../president/ManagementPages.css';
 import './TreasuryPage.css';
 
@@ -119,6 +121,49 @@ function SearchFieldIcon() {
   );
 }
 
+function formatAuditDetailSummary(entry) {
+  const action = entry?.action;
+  const oldVals = entry?.anciennes_valeurs || null;
+  const newVals = entry?.nouvelles_valeurs || null;
+
+  if (action === 'CREATION' && newVals) {
+    return `${newVals.type_operation === 'RECETTE' ? '+' : '-'}${newVals.montant} DH · ${newVals.description} (${newVals.categorie})`;
+  }
+  if (action === 'SUPPRESSION' && oldVals) {
+    return `Supprimée : ${oldVals.type_operation === 'RECETTE' ? '+' : '-'}${oldVals.montant} DH · ${oldVals.description}`;
+  }
+  if (action === 'MODIFICATION' && oldVals && newVals) {
+    const parts = [];
+    if (
+      oldVals.montant !== newVals.montant ||
+      oldVals.type_operation !== newVals.type_operation
+    ) {
+      parts.push(
+        `${oldVals.type_operation} ${oldVals.montant} DH → ${newVals.type_operation} ${newVals.montant} DH`
+      );
+    }
+    if (oldVals.description !== newVals.description) {
+      parts.push(`« ${oldVals.description} » → « ${newVals.description} »`);
+    }
+    if (oldVals.categorie !== newVals.categorie) {
+      parts.push(`Catégorie : ${oldVals.categorie} → ${newVals.categorie}`);
+    }
+    return parts.length > 0
+      ? parts.join(' · ')
+      : `Mise à jour sur « ${newVals.description} »`;
+  }
+  if (action === 'REGULARISATION' && newVals) {
+    const originId =
+      oldVals?.operation_origine_id ?? newVals.operation_origine_id;
+    const sign = newVals.type_operation === 'RECETTE' ? '+' : '-';
+    const motif = newVals.motif_regularisation
+      ? ` · Motif : ${newVals.motif_regularisation}`
+      : '';
+    return `Origine #${originId ?? '—'} · ${sign}${newVals.montant} DH (${newVals.description})${motif}`;
+  }
+  return 'Action comptable enregistrée.';
+}
+
 function formatTransactionsCountLabel(filteredCount, academicYearLabel) {
   const safeCount = Number(filteredCount) || 0;
   const noun = safeCount <= 1 ? 'transaction' : 'transactions';
@@ -135,7 +180,11 @@ function TreasuryPage() {
   const [errorBanner, setErrorBanner] = useState(null);
   const [transactionModal, setTransactionModal] = useState(null);
   const [deleteModalTransaction, setDeleteModalTransaction] = useState(null);
+  const [regularizeModalTransaction, setRegularizeModalTransaction] =
+    useState(null);
   const [overview, setOverview] = useState(null);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditError, setAuditError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -170,6 +219,26 @@ function TreasuryPage() {
       active = false;
     };
   }, [searchQuery, typeFilter, periodFilter, reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+    fetchTreasuryAuditLogs({ limit: 25 }).then((result) => {
+      if (!active) {
+        return;
+      }
+      if (result.ok) {
+        setAuditLogs(result.audits);
+        setAuditError('');
+      } else {
+        setAuditError(
+          result.error || 'Impossible de charger le journal d’audit.'
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   if (loadError && !overview) {
     return (
@@ -247,7 +316,7 @@ function TreasuryPage() {
   };
 
   const handleOpenEditModal = (transaction) => {
-    if (!canEdit || !transaction) {
+    if (!canEdit || !transaction || transaction.isLocked) {
       return;
     }
     setErrorBanner(null);
@@ -255,17 +324,34 @@ function TreasuryPage() {
   };
 
   const handleOpenDeleteModal = (transaction) => {
-    if (!canEdit || !transaction) {
+    if (!canEdit || !transaction || transaction.isLocked) {
       return;
     }
     setErrorBanner(null);
     setDeleteModalTransaction(transaction);
   };
 
+  const handleOpenRegularizeModal = (transaction) => {
+    if (!canEdit || !transaction || !transaction.isLocked) {
+      return;
+    }
+    setErrorBanner(null);
+    setRegularizeModalTransaction(transaction);
+  };
+
   const handleTransactionSuccess = (result) => {
     setTransactionModal(null);
     setErrorBanner(null);
     setFeedbackMessage(result.message || 'Transaction enregistrée.');
+    setReloadKey((k) => k + 1);
+  };
+
+  const handleRegularizeSuccess = (result) => {
+    setRegularizeModalTransaction(null);
+    setErrorBanner(null);
+    setFeedbackMessage(
+      result.message || 'Écriture de régularisation enregistrée.'
+    );
     setReloadKey((k) => k + 1);
   };
 
@@ -412,8 +498,8 @@ function TreasuryPage() {
           data-node-id={canEdit ? '2:60829' : '2:61218'}
         >
           {canEdit
-            ? overview.meta.editBannerText
-            : overview.meta.readOnlyBannerText}
+            ? `Verrouillage journalier automatique (${overview.timezone || 'Africa/Casablanca'}${overview.serverTodayIso ? ` · journée du ${overview.serverTodayIso}` : ''}) : une opération n’est modifiable ou supprimable que le jour de son enregistrement. Dès le lendemain (00h00), elle est verrouillée et toute correction passe par une écriture de régularisation.`
+            : `Consultation en lecture seule : les opérations sont verrouillées automatiquement dès le lendemain de leur enregistrement (${overview.timezone || 'Africa/Casablanca'}) et chaque action est consignée dans le journal d’audit.`}
         </p>
       </div>
 
@@ -742,12 +828,44 @@ function TreasuryPage() {
                   >
                     {trx.dateLabel}
                   </span>
-                  <span
-                    className="treasury-table__label"
+                  <div
+                    className="treasury-table__label treasury-table__label-block"
                     role="cell"
                   >
-                    {trx.label}
-                  </span>
+                    <span className="treasury-table__label-main">
+                      {trx.label}
+                    </span>
+                    <div className="treasury-status-tags">
+                      <span
+                        className={`treasury-lock-badge ${
+                          trx.isLocked
+                            ? 'treasury-lock-badge--locked'
+                            : 'treasury-lock-badge--open'
+                        }`}
+                      >
+                        {trx.isLocked ? 'Verrouillée' : 'Modifiable aujourd’hui'}
+                      </span>
+                      {trx.isRegularization && (
+                        <span className="treasury-reg-badge">
+                          Régularisation
+                          {trx.originOperationId
+                            ? ` · Origine #${trx.originOperationId}`
+                            : ''}
+                        </span>
+                      )}
+                      {trx.regularizationsCount > 0 && (
+                        <span className="treasury-lock-badge treasury-lock-badge--open">
+                          {trx.regularizationsCount} régularisation
+                          {trx.regularizationsCount > 1 ? 's' : ''}
+                        </span>
+                      )}
+                    </div>
+                    {trx.isRegularization && trx.regularizationReason && (
+                      <p className="treasury-reg-reason">
+                        Motif : {trx.regularizationReason}
+                      </p>
+                    )}
+                  </div>
                   <span
                     className="treasury-table__category"
                     role="cell"
@@ -767,20 +885,32 @@ function TreasuryPage() {
                   <div className="treasury-table__end-cell" role="cell">
                     {canEdit ? (
                       <div className="treasury-row-actions">
-                        <button
-                          type="button"
-                          className="treasury-action-btn treasury-action-btn--edit"
-                          onClick={() => handleOpenEditModal(trx)}
-                        >
-                          Modifier
-                        </button>
-                        <button
-                          type="button"
-                          className="treasury-action-btn treasury-action-btn--delete"
-                          onClick={() => handleOpenDeleteModal(trx)}
-                        >
-                          Supprimer
-                        </button>
+                        {trx.isLocked ? (
+                          <button
+                            type="button"
+                            className="treasury-action-btn treasury-action-btn--regularize"
+                            onClick={() => handleOpenRegularizeModal(trx)}
+                          >
+                            Régulariser
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="treasury-action-btn treasury-action-btn--edit"
+                              onClick={() => handleOpenEditModal(trx)}
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              className="treasury-action-btn treasury-action-btn--delete"
+                              onClick={() => handleOpenDeleteModal(trx)}
+                            >
+                              Supprimer
+                            </button>
+                          </>
+                        )}
                       </div>
                     ) : (
                       <span
@@ -809,9 +939,33 @@ function TreasuryPage() {
               return (
                 <article key={trx.id} className="treasury-mobile-card">
                   <p className="treasury-mobile-card__date">{trx.dateLabel}</p>
+                  <div className="treasury-status-tags">
+                    <span
+                      className={`treasury-lock-badge ${
+                        trx.isLocked
+                          ? 'treasury-lock-badge--locked'
+                          : 'treasury-lock-badge--open'
+                      }`}
+                    >
+                      {trx.isLocked ? 'Verrouillée' : 'Modifiable aujourd’hui'}
+                    </span>
+                    {trx.isRegularization && (
+                      <span className="treasury-reg-badge">
+                        Régularisation
+                        {trx.originOperationId
+                          ? ` · Origine #${trx.originOperationId}`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
                   <p className="treasury-mobile-card__meta">
                     Libellé : {trx.label}
                   </p>
+                  {trx.isRegularization && trx.regularizationReason && (
+                    <p className="treasury-reg-reason">
+                      Motif : {trx.regularizationReason}
+                    </p>
+                  )}
                   <p className="treasury-mobile-card__meta">
                     Catégorie : {trx.category}
                   </p>
@@ -827,20 +981,32 @@ function TreasuryPage() {
 
                   {canEdit ? (
                     <div className="treasury-row-actions">
-                      <button
-                        type="button"
-                        className="treasury-action-btn treasury-action-btn--edit"
-                        onClick={() => handleOpenEditModal(trx)}
-                      >
-                        Modifier
-                      </button>
-                      <button
-                        type="button"
-                        className="treasury-action-btn treasury-action-btn--delete"
-                        onClick={() => handleOpenDeleteModal(trx)}
-                      >
-                        Supprimer
-                      </button>
+                      {trx.isLocked ? (
+                        <button
+                          type="button"
+                          className="treasury-action-btn treasury-action-btn--regularize"
+                          onClick={() => handleOpenRegularizeModal(trx)}
+                        >
+                          Régulariser
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="treasury-action-btn treasury-action-btn--edit"
+                            onClick={() => handleOpenEditModal(trx)}
+                          >
+                            Modifier
+                          </button>
+                          <button
+                            type="button"
+                            className="treasury-action-btn treasury-action-btn--delete"
+                            onClick={() => handleOpenDeleteModal(trx)}
+                          >
+                            Supprimer
+                          </button>
+                        </>
+                      )}
                     </div>
                   ) : (
                     isReadOnly && (
@@ -915,6 +1081,65 @@ function TreasuryPage() {
         </div>
       </div>
 
+      {/* 8B. Journal d'audit immuable (lecture seule — Trésorier et Présidence) */}
+      <section
+        className="treasury-audit-card"
+        aria-labelledby="treasury-audit-title"
+      >
+        <div className="treasury-audit-card__head">
+          <div>
+            <h2 id="treasury-audit-title" className="treasury-audit-card__title">
+              Journal d’audit des opérations
+            </h2>
+            <p className="treasury-audit-card__subtitle">
+              Traçabilité immuable des créations, modifications, suppressions et
+              régularisations (heure locale {overview.timezone || 'Africa/Casablanca'}).
+            </p>
+          </div>
+          <span className="treasury-lock-badge treasury-lock-badge--locked">
+            Immuable · {auditLogs.length} entrée{auditLogs.length > 1 ? 's' : ''}
+          </span>
+        </div>
+
+        {auditError ? (
+          <p className="treasury-audit-card__empty" role="alert">
+            {auditError}
+          </p>
+        ) : auditLogs.length === 0 ? (
+          <p className="treasury-audit-card__empty">
+            Aucune trace d’audit enregistrée pour le moment.
+          </p>
+        ) : (
+          <div className="treasury-audit-list">
+            {auditLogs.map((entry) => (
+              <article key={entry.id} className="treasury-audit-row">
+                <div className="treasury-audit-row__top">
+                  <div className="treasury-audit-row__badges">
+                    <span className="treasury-audit-action-badge">
+                      {entry.action_label || entry.action}
+                    </span>
+                    <span className="treasury-audit-row__op-id">
+                      Opération #{entry.operation_financiere_id}
+                    </span>
+                  </div>
+                  <span className="treasury-audit-row__time">
+                    {entry.created_at_local || entry.created_at}
+                  </span>
+                </div>
+                <p className="treasury-audit-row__summary">
+                  {formatAuditDetailSummary(entry)}
+                </p>
+                {entry.auteur?.nom_complet && (
+                  <p className="treasury-audit-row__actor">
+                    Par {entry.auteur.nom_complet} ({entry.auteur.role})
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* 9. Modales CRUD réservées strictement au Trésorier (jamais montées pour la Présidente) */}
       {canEdit && transactionModal && (
         <TreasuryTransactionModal
@@ -925,6 +1150,7 @@ function TreasuryPage() {
           }
           mode={transactionModal.mode}
           initialTransaction={transactionModal.transaction}
+          serverTodayIso={overview.serverTodayIso}
           categories={overview.categories}
           summary={overview.summary}
           onClose={() => setTransactionModal(null)}
@@ -940,6 +1166,18 @@ function TreasuryPage() {
           onClose={() => setDeleteModalTransaction(null)}
           onSuccess={handleDeleteSuccess}
           onCriticalError={handleCriticalError}
+        />
+      )}
+
+      {canEdit && regularizeModalTransaction && (
+        <TreasuryRegularizeModal
+          key={`regularize-${regularizeModalTransaction.id}`}
+          originTransaction={regularizeModalTransaction}
+          serverTodayIso={overview.serverTodayIso}
+          categories={overview.categories}
+          summary={overview.summary}
+          onClose={() => setRegularizeModalTransaction(null)}
+          onSuccess={handleRegularizeSuccess}
         />
       )}
     </div>

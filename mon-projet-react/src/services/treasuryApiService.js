@@ -31,6 +31,7 @@ const API_FIELD_TO_MODAL_FIELD = {
   montant: 'amount',
   date_operation: 'dateIso',
   categorie: 'category',
+  motif_regularisation: 'reason',
   note: 'note',
   justificatif: 'receipt',
 };
@@ -211,6 +212,14 @@ export function normalizeApiOperation(apiOp) {
     }),
     dateIso,
     dateLabel: formatFrenchShortDate(dateIso),
+    recordingDateIso: String(apiOp.date_enregistrement || dateIso),
+    isLocked: Boolean(apiOp.est_verrouillee),
+    isEditable: apiOp.est_modifiable !== false && !apiOp.est_verrouillee,
+    isRegularization: Boolean(apiOp.est_regularisation),
+    originOperationId: apiOp.operation_origine_id ?? null,
+    regularizationReason: String(apiOp.motif_regularisation || ''),
+    originOperation: apiOp.operation_origine || null,
+    regularizationsCount: Number(apiOp.regularisations_count ?? 0),
     note: String(apiOp.note || ''),
     receipt: String(apiOp.justificatif || ''),
     authorName: apiOp.auteur?.nom_complet || '',
@@ -382,6 +391,8 @@ export async function fetchTreasuryOverview({
       categories,
       totalCount: summary.totalCount,
       filteredCount: Number(data.filtered_count ?? transactions.length),
+      serverTodayIso: data.date_comptable_courante || null,
+      timezone: data.fuseau_horaire || 'Africa/Casablanca',
       meta: buildDynamicMeta(summary),
     };
   } catch (error) {
@@ -508,6 +519,73 @@ export async function deleteTreasuryOperationApi(operationId) {
   }
 }
 
+export async function regularizeTreasuryOperationApi(originId, formData) {
+  try {
+    await ensureCsrfCookie();
+    const amountValidation = parseAndValidateAmountCents(formData.amount);
+    const amountToSend = amountValidation.ok
+      ? amountValidation.normalizedDecimal
+      : String(formData.amount ?? '').trim();
+
+    const response = await apiClient.post(
+      `/api/operations-financieres/${originId}/regulariser`,
+      {
+        type_operation: String(formData.type || '').trim().toUpperCase(),
+        description: String(formData.label || '').trim(),
+        categorie: String(formData.category || '').trim(),
+        montant: amountToSend,
+        motif_regularisation: String(formData.reason || '').trim(),
+        note: String(formData.note || '').trim() || null,
+        justificatif: String(formData.receipt || '').trim() || null,
+      }
+    );
+
+    const data = response.data || {};
+    return {
+      ok: true,
+      message: data.message || 'Écriture de régularisation enregistrée.',
+      transaction: normalizeApiOperation(data.operation),
+      summary: normalizeApiSummary(data.synthese),
+      monthlyChart: normalizeApiMonthlyChart(data.mensuel),
+      periods: Array.isArray(data.periodes) ? data.periodes : [],
+    };
+  } catch (error) {
+    return mapMutationApiError(
+      error,
+      'Impossible d’enregistrer cette écriture de régularisation.'
+    );
+  }
+}
+
+export async function fetchTreasuryAuditLogs({
+  operationId = null,
+  limit = 30,
+} = {}) {
+  try {
+    const response = await apiClient.get('/api/operations-financieres/audit', {
+      params: {
+        operation_id: operationId || undefined,
+        limit,
+      },
+    });
+
+    const data = response.data || {};
+    const audits = Array.isArray(data.audits) ? data.audits : [];
+
+    return {
+      ok: true,
+      audits,
+      count: Number(data.count ?? audits.length),
+      timezone: data.fuseau_horaire || 'Africa/Casablanca',
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible de charger le journal d’audit de trésorerie.'
+    );
+  }
+}
+
 function escapeCsvCell(value) {
   const str = String(value ?? '');
   let idx = 0;
@@ -528,6 +606,10 @@ export function buildTreasuryCsv(transactions = []) {
     'Type',
     'Catégorie',
     `Montant (${CURRENCY_SYMBOL})`,
+    'Statut',
+    'Régularisation',
+    'Opération d’origine (#)',
+    'Motif de régularisation',
     'Note / référence',
     'Justificatif',
   ]
@@ -543,6 +625,10 @@ export function buildTreasuryCsv(transactions = []) {
       trx.typeLabel,
       trx.category,
       csvAmount,
+      trx.isLocked ? 'Verrouillée' : 'Modifiable (jour en cours)',
+      trx.isRegularization ? 'Oui' : 'Non',
+      trx.originOperationId ? `#${trx.originOperationId}` : '',
+      trx.regularizationReason || '',
       trx.note || '',
       trx.receipt || '',
     ]

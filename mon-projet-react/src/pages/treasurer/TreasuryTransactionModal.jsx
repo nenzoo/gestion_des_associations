@@ -131,6 +131,7 @@ function computeTransactionForecast({
 function TreasuryTransactionModal({
   mode = 'create',
   initialTransaction = null,
+  serverTodayIso = null,
   categories = [],
   summary = null,
   onClose,
@@ -138,6 +139,9 @@ function TreasuryTransactionModal({
   onCriticalError,
 }) {
   const isEditMode = mode === 'edit' && Boolean(initialTransaction);
+  const lockedAccountingDate = isEditMode
+    ? initialTransaction.dateIso || serverTodayIso || getTodayIsoDate()
+    : serverTodayIso || getTodayIsoDate();
   const dialogRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -150,11 +154,7 @@ function TreasuryTransactionModal({
   const [amount, setAmount] = useState(
     isEditMode ? formatCentsToInputString(initialTransaction.amountCents) : ''
   );
-  const [dateIso, setDateIso] = useState(
-    isEditMode
-      ? initialTransaction.dateIso || getTodayIsoDate()
-      : getTodayIsoDate()
-  );
+  const dateIso = lockedAccountingDate;
   const [category, setCategory] = useState(
     isEditMode
       ? initialTransaction.category || categories[0] || ''
@@ -479,23 +479,24 @@ function TreasuryTransactionModal({
                 className="management-modal__label"
                 htmlFor="treasury-trx-date"
               >
-                Date *
+                Date comptable (Maroc) *
               </label>
               <input
                 id="treasury-trx-date"
                 type="date"
-                className={`management-modal__input ${
+                className={`management-modal__input treasury-modal__input--readonly ${
                   fieldErrors.dateIso ? 'treasury-modal__input--error' : ''
                 }`}
                 value={dateIso}
-                onChange={(event) => {
-                  setDateIso(event.target.value);
-                  clearFieldError('dateIso');
-                }}
+                readOnly
+                aria-readonly="true"
                 aria-invalid={Boolean(fieldErrors.dateIso)}
-                disabled={isSubmitting}
                 required
               />
+              <p className="management-modal__hint">
+                Journée en cours (Africa/Casablanca) · verrouillage automatique
+                dès demain 00h00.
+              </p>
               {fieldErrors.dateIso && (
                 <p className="treasury-modal-field__error" role="alert">
                   {fieldErrors.dateIso}
