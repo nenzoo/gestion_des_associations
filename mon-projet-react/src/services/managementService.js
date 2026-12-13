@@ -614,7 +614,7 @@ function normalizeBoardActivityEntry(item) {
     /(?:^|[^\p{L}\p{N}_])(dépense|depense|recette|transaction|trésorerie|tresorerie|solde|virement|budget|cotisation)(?:$|[^\p{L}\p{N}_])/iu.test(
       rawText
     ) ||
-    /\d+\s*€/.test(rawText);
+    /\d+\s*(?:€|DH)/.test(rawText);
 
   if (hasFinancialMetadata || hasFinancialIdOrPattern) {
     return {
@@ -797,7 +797,7 @@ function formatDashboardCurrencyText(amount) {
     .format(absValue)
     .replace(/\u202f|\u00a0/g, ' ');
 
-  return `${isNegative ? '−' : ''}${formattedNumber} €`;
+  return `${isNegative ? '−' : ''}${formattedNumber} DH`;
 }
 
 function computeCurrentTreasuryBalanceSummary() {
@@ -1844,7 +1844,7 @@ export function createManagedEvent(
   if (!Number.isFinite(priceAmount) || priceAmount < 0) {
     return {
       ok: false,
-      error: 'Le tarif doit être supérieur ou égal à 0 €.',
+      error: 'Le tarif doit être supérieur ou égal à 0 DH.',
     };
   }
 
@@ -1877,7 +1877,7 @@ export function createManagedEvent(
   const schedule =
     formData.schedule ||
     `${formatShortFrenchDate(dateObj)} · ${timeInput.replace(':', ' h ')}`;
-  const priceText = priceAmount === 0 ? 'Gratuit' : `${priceAmount} €`;
+  const priceText = priceAmount === 0 ? 'Gratuit' : `${priceAmount} DH`;
 
   const newEvent = {
     id: `evt-${Date.now()}`,
@@ -2044,7 +2044,7 @@ export function updateManagedEvent(
   if (!Number.isFinite(nextPriceAmount) || nextPriceAmount < 0) {
     return {
       ok: false,
-      error: 'Le tarif doit être supérieur ou égal à 0 €.',
+      error: 'Le tarif doit être supérieur ou égal à 0 DH.',
     };
   }
 
@@ -2088,7 +2088,7 @@ export function updateManagedEvent(
       ? formData.priceText
       : nextPriceAmount <= 0
       ? 'Gratuit'
-      : `${nextPriceAmount} €`;
+      : `${nextPriceAmount} DH`;
 
   let derivedDateFields = {};
   if (nextStartIso && !Number.isNaN(new Date(nextStartIso).getTime())) {
@@ -2302,7 +2302,7 @@ export function createManagedAnnouncement(formData = {}) {
     title,
     content,
     excerpt: content,
-    author: `Par ${actorFullName} · Bureau Agora`,
+    author: `Par ${actorFullName} · Bureau ELITE`,
     authorName: actorFullName,
     featuredOnHome: true,
     publicationStatus: ANNOUNCEMENT_PUBLICATION_STATUS.PUBLISHED,

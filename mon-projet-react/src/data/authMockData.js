@@ -82,7 +82,7 @@ export const MOCK_USERS = [
     memberSince: '14 septembre 2026',
     memberValidUntil: '31 août 2027',
     feePaid: true,
-    feeAmount: '10 €',
+    feeAmount: '10 DH',
     lastPasswordUpdate: '14 septembre 2026',
     role: ROLES.STUDENT,
     membershipStatus: MEMBERSHIP_STATUS.ACCEPTEE,

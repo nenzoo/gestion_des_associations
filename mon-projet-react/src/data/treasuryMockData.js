@@ -41,9 +41,9 @@ export const TREASURY_REFERENCE_META = {
     'Mode édition · Vous gérez les transactions. La présidence dispose uniquement d’un accès en lecture.',
   readOnlyBannerText:
     'Lecture seule · En tant que présidente, vous pouvez consulter les comptes. Seul Adam Benali, trésorier, peut ajouter, modifier ou supprimer des transactions.',
-  balanceNoteText: 'Recettes − dépenses · Solde initial 0 €',
+  balanceNoteText: 'Recettes − dépenses · Solde initial 0 DH',
   chartPeriodNote:
-    'Cumul du 1er septembre au 8 novembre 2026 · Solde initial : 0,00 €',
+    'Cumul du 1er septembre au 8 novembre 2026 · Solde initial : 0,00 DH',
   chartMonths: [
     { key: '2026-09', label: 'Sept.' },
     { key: '2026-10', label: 'Oct.' },
@@ -74,13 +74,13 @@ export const INITIAL_TREASURY_TRANSACTIONS = [
     id: 'trx-subvention-lyon2',
     type: TRANSACTION_TYPES.INCOME,
     typeLabel: TRANSACTION_TYPE_LABELS.RECETTE,
-    label: 'Subvention Lyon 2',
+    label: 'Subvention Université Ibn Zohr',
     category: 'Subventions',
     amount: 600,
     dateIso: '2026-11-03',
     dateLabel: '3 nov. 2026',
-    note: 'Versement de la commission vie étudiante Université Lumière Lyon 2.',
-    receipt: 'notification-subvention-lyon2.pdf',
+    note: 'Versement de la commission vie étudiante — Centre d’Excellence IT d’Agadir.',
+    receipt: 'notification-subvention-uiz.pdf',
   },
   {
     id: 'trx-traiteur-nuit-lumieres',
@@ -103,7 +103,7 @@ export const INITIAL_TREASURY_TRANSACTIONS = [
     amount: 1152,
     dateIso: '2026-10-28',
     dateLabel: '28 oct. 2026',
-    note: 'Recettes de la billetterie étudiante (144 places à 8 €).',
+    note: 'Recettes de la billetterie étudiante (144 places à 8 DH).',
     receipt: 'recap-billetterie-lumieres.pdf',
   },
   {
@@ -127,7 +127,7 @@ export const INITIAL_TREASURY_TRANSACTIONS = [
     amount: 2480,
     dateIso: '2026-09-20',
     dateLabel: '20 sept. 2026',
-    note: 'Cotisations annuelles des 248 membres actifs (10 € par membre).',
+    note: 'Cotisations annuelles des 248 membres actifs (10 DH par membre).',
     receipt: 'registre-cotisations-2026.pdf',
   },
 ];

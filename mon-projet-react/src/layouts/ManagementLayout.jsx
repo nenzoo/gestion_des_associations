@@ -210,7 +210,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
         to: `${basePath}/tresorerie`,
         label: 'Trésorerie',
         mobileLabel: 'Trésorerie',
-        breadcrumb: 'Agora / Trésorerie',
+        breadcrumb: 'ELITE / Trésorerie',
         Icon: WalletNavIcon,
         inMobileBar: true,
       },
@@ -218,7 +218,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
         to: `${basePath}/profil`,
         label: 'Mon profil',
         mobileLabel: 'Profil',
-        breadcrumb: 'Agora / Mon profil',
+        breadcrumb: 'ELITE / Mon profil',
         Icon: UserRoundNavIcon,
         inMobileBar: true,
       },
@@ -230,7 +230,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
       to: `${basePath}/dashboard`,
       label: 'Vue d’ensemble',
       mobileLabel: 'Accueil',
-      breadcrumb: 'Agora / Vue d’ensemble',
+      breadcrumb: 'ELITE / Vue d’ensemble',
       Icon: LayoutDashboardNavIcon,
       inMobileBar: true,
     },
@@ -238,7 +238,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
       to: `${basePath}/demandes`,
       label: `Demandes · ${pendingCount}`,
       mobileLabel: 'Demandes',
-      breadcrumb: 'Agora / Demandes',
+      breadcrumb: 'ELITE / Demandes',
       Icon: InboxNavIcon,
       inMobileBar: true,
     },
@@ -246,7 +246,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
       to: `${basePath}/membres`,
       label: 'Membres',
       mobileLabel: 'Membres',
-      breadcrumb: 'Agora / Membres',
+      breadcrumb: 'ELITE / Membres',
       Icon: UsersNavIcon,
       inMobileBar: false,
     },
@@ -254,7 +254,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
       to: `${basePath}/evenements`,
       label: 'Événements',
       mobileLabel: 'Événements',
-      breadcrumb: 'Agora / Événements',
+      breadcrumb: 'ELITE / Événements',
       Icon: CalendarDaysNavIcon,
       inMobileBar: true,
     },
@@ -262,7 +262,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
       to: `${basePath}/annonces`,
       label: 'Annonces',
       mobileLabel: 'Annonces',
-      breadcrumb: 'Agora / Annonces',
+      breadcrumb: 'ELITE / Annonces',
       Icon: MegaphoneNavIcon,
       inMobileBar: false,
     },
@@ -278,7 +278,7 @@ function buildSidebarItems(basePath, role, pendingCount) {
       to: treasuryPath,
       label: 'Trésorerie',
       mobileLabel: 'Trésorerie',
-      breadcrumb: 'Agora / Trésorerie',
+      breadcrumb: 'ELITE / Trésorerie',
       Icon: WalletNavIcon,
       inMobileBar: false,
     });
@@ -366,7 +366,7 @@ function ManagementLayout() {
   const breadcrumbLabel =
     roleLabel === ROLES.TREASURER &&
     location.pathname.startsWith('/tresorier/securite')
-      ? 'Agora / Sécurité'
+      ? 'ELITE / Sécurité'
       : activeItem.breadcrumb;
 
   const handleLogout = async () => {
@@ -403,19 +403,19 @@ function ManagementLayout() {
             className="management-layout__brand-name"
             data-node-id="2:59175"
           >
-            agora
+            ELITE
           </span>
           <span
             className="management-layout__brand-campus"
             data-node-id="2:59176"
           >
-            LYON 2
+            AGADIR
           </span>
         </Link>
 
         {/* Sous-titre université (2:59177) */}
         <p className="management-layout__university" data-node-id="2:59177">
-          Université Lumière Lyon 2 · 2026–2027
+          Centre d’Excellence IT · Université Ibn Zohr
         </p>
 
         {/* Libellé section (2:59178) */}
@@ -501,8 +501,8 @@ function ManagementLayout() {
                 className="management-layout__brand-icon"
               />
             </span>
-            <span className="management-layout__brand-name">agora</span>
-            <span className="management-layout__brand-campus">LYON 2</span>
+            <span className="management-layout__brand-name">ELITE</span>
+            <span className="management-layout__brand-campus">AGADIR</span>
           </Link>
 
           {/* Outils barre supérieure (2:59205 / 2:59341) */}

@@ -1011,7 +1011,7 @@ function ManagementEventsPage() {
                 id="event-title-input"
                 type="text"
                 className="management-modal__input"
-                placeholder="Ex. Soirée d’hiver Agora"
+                placeholder="Ex. Hackathon d’hiver ELITE"
                 value={formData.title}
                 onChange={(e) => handleFieldChange('title', e.target.value)}
                 required
@@ -1091,14 +1091,14 @@ function ManagementEventsPage() {
                 id="event-location-input"
                 type="text"
                 className="management-modal__input"
-                placeholder="Ex. Maison des étudiants, Campus Berges du Rhône"
+                placeholder="Ex. Centre d’Excellence IT d’Agadir, Université Ibn Zohr"
                 value={formData.location}
                 onChange={(e) => handleFieldChange('location', e.target.value)}
                 required
               />
             </div>
 
-            {/* Grille 2 colonnes : Nombre de places * & Tarif (€) * (2:62290) */}
+            {/* Grille 2 colonnes : Nombre de places * & Tarif (DH) * (2:62290) */}
             <div className="management-modal__grid-2" data-node-id="2:62290">
               <div className="management-modal__field" data-node-id="2:62291">
                 <label
@@ -1131,7 +1131,7 @@ function ManagementEventsPage() {
                   htmlFor="event-price-input"
                   className="management-modal__label"
                 >
-                  Tarif (€) *
+                  Tarif (DH) *
                 </label>
                 <input
                   id="event-price-input"

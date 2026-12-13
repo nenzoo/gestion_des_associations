@@ -152,7 +152,7 @@ function LoginPage() {
         </div>
         <h2 className="auth-intro__title">Heureux de te revoir.</h2>
         <p className="auth-intro__subtitle">
-          Connecte-toi à ton espace Agora, le point de départ de ta vie
+          Connecte-toi à ton espace ELITE, le point de départ de ta vie
           associative.
         </p>
       </div>
@@ -205,7 +205,7 @@ function LoginPage() {
               className="auth-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="prenom.nom@univ-lyon2.fr"
+              placeholder="prenom.nom@edu.uiz.ac.ma"
               required
             />
           </div>

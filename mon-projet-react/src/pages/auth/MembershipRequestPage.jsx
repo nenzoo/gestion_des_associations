@@ -96,7 +96,7 @@ function MembershipRequestPage() {
         </div>
         <h2 className="auth-intro__title">Bienvenue dans l’aventure.</h2>
         <p className="auth-intro__subtitle">
-          Demande ton adhésion à Agora. Le bureau vérifie ton statut étudiant
+          Demande ton adhésion à ELITE. Le bureau vérifie ton statut étudiant
           sous 48 h.
         </p>
       </div>
@@ -151,7 +151,7 @@ function MembershipRequestPage() {
               className="auth-input"
               value={formData.email}
               onChange={handleChange('email')}
-              placeholder="manon.laurent@univ-lyon2.fr"
+              placeholder="prenom.nom@edu.uiz.ac.ma"
               required
             />
           </div>
@@ -211,7 +211,7 @@ function MembershipRequestPage() {
         <div className="auth-banner auth-banner--info">
           <img src={infoIcon} alt="" className="auth-banner__icon" />
           <p className="auth-banner__text">
-            Cotisation annuelle : 10 €. Les modalités de paiement te seront
+            Cotisation annuelle : 10 DH. Les modalités de paiement te seront
             transmises après acceptation.
           </p>
         </div>

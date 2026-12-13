@@ -247,7 +247,7 @@ function ManagementMembersPage() {
     if (!csvContent) {
       return;
     }
-    const filename = 'agora-membres-2026-2027.csv';
+    const filename = 'elite-membres-2026-2027.csv';
     const blob = new Blob([csvContent], {
       type: 'text/csv;charset=utf-8;',
     });

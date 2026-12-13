@@ -56,7 +56,7 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
       {/* En-tête de page (2:58698 Bureau / 2:58775 Mobile) */}
       <div className="student-page-header" data-node-id="2:58698">
         <p className="student-page-header__eyebrow" data-node-id="2:58699">
-          MON ESPACE AGORA
+          MON ESPACE ELITE
         </p>
         <div className="student-page-header__row" data-node-id="2:58700">
           <div className="student-page-header__intro" data-node-id="2:58701">

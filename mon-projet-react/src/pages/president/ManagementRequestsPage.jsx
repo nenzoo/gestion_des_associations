@@ -818,7 +818,7 @@ function ManagementRequestsPage() {
             </p>
 
             <p className="management-modal__desc" data-node-id="2:61986">
-              L’étudiant deviendra membre actif d’Agora et pourra s’inscrire aux
+              L’étudiant deviendra membre actif d’ELITE et pourra s’inscrire aux
               événements depuis son espace personnel.
             </p>
 
@@ -925,7 +925,7 @@ function ManagementRequestsPage() {
               <textarea
                 id="refusal-reason-textarea"
                 className="management-modal__textarea"
-                placeholder="Ex. Numéro étudiant Lyon 2 invalide ou dossier incomplet pour l’année 2026–2027."
+                placeholder="Ex. Numéro étudiant invalide ou dossier incomplet pour l’année 2026–2027."
                 value={refusalReason}
                 onChange={(event) => {
                   setRefusalReason(event.target.value);

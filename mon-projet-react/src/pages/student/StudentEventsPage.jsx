@@ -87,7 +87,7 @@ function StudentEventsPage() {
       {/* Section 1 : En-tête Événements (fidèle à 2:57979) */}
       <div className="student-page-header" data-node-id="2:57979">
         <p className="student-page-header__eyebrow" data-node-id="2:57980">
-          LE RENDEZ-VOUS DES ÉTUDIANTS DE LYON 2
+          ELITE · CENTRE D’EXCELLENCE IT D’AGADIR · UNIVERSITÉ IBN ZOHR
         </p>
         <div className="student-page-header__row" data-node-id="2:57981">
           <div className="student-page-header__intro" data-node-id="2:57982">
@@ -96,7 +96,7 @@ function StudentEventsPage() {
             </h1>
             <p className="student-page-header__subtitle" data-node-id="2:57984">
               Événements, rencontres et nouvelles du campus. Ne rate rien de la
-              vie d’Agora.
+              vie d’ELITE.
             </p>
           </div>
         </div>

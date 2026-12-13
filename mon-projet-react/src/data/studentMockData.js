@@ -31,7 +31,7 @@ export const INITIAL_STUDENT_PROFILES_BY_ID = {
       validUntil: '31 août 2027',
       description:
         'Adhérente depuis le 14 septembre 2026. Ton adhésion reste valable jusqu’au 31 août 2027.',
-      feeText: '✓ Cotisation de 10 € réglée',
+      feeText: '✓ Cotisation de 10 DH réglée',
     },
     security: {
       lastPasswordUpdate: '14 septembre 2026',
@@ -51,7 +51,7 @@ export const DEFAULT_STUDENT_PROFILE_TEMPLATE = {
     validUntil: '31 août 2027',
     description:
       'Adhérente depuis le 14 septembre 2026. Ton adhésion reste valable jusqu’au 31 août 2027.',
-    feeText: '✓ Cotisation de 10 € réglée',
+    feeText: '✓ Cotisation de 10 DH réglée',
   },
   security: {
     lastPasswordUpdate: '14 septembre 2026',

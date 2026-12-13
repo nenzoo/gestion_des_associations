@@ -286,7 +286,7 @@ function AdminDashboardPage() {
                 className="admin-topbar__logo-icon"
               />
             </span>
-            <span className="admin-topbar__logo-text">agora</span>
+            <span className="admin-topbar__logo-text">ELITE</span>
             <span className="admin-topbar__badge">Administration</span>
           </Link>
 
@@ -465,7 +465,7 @@ function AdminDashboardPage() {
                     className="admin-form__input"
                     value={formData.email}
                     onChange={(e) => handleFieldChange('email', e.target.value)}
-                    placeholder="Ex. emma.martin@univ-lyon2.fr"
+                    placeholder="Ex. prenom.nom@edu.uiz.ac.ma"
                     required
                   />
                   {fieldErrors.email && (

@@ -299,7 +299,7 @@ function TreasuryPage() {
       return;
     }
 
-    const filename = 'agora-tresorerie-2026-2027.csv';
+    const filename = 'elite-tresorerie-2026-2027.csv';
     try {
       const blob = new Blob([csvContent], {
         type: 'text/csv;charset=utf-8;',

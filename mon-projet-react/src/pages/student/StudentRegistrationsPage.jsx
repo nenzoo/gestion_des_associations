@@ -279,7 +279,7 @@ function StudentRegistrationsPage() {
             Tu participes déjà à tous les événements programmés
           </h3>
           <p className="student-placeholder-card__text">
-            De nouveaux rendez-vous seront bientôt annoncés par le bureau Agora.
+            De nouveaux rendez-vous seront bientôt annoncés par le bureau ELITE.
           </p>
         </div>
       )}

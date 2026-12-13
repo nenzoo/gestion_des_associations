@@ -133,7 +133,7 @@
 }
 
 .management-highlight-banner__eyebrow {
-  color: #ddd6ff;
+  color: #d4d4d4;
   font-size: var(--text-sm-tiny);
   font-weight: var(--weight-bold);
   line-height: var(--line-height-base);
@@ -149,7 +149,7 @@
 }
 
 .management-highlight-banner__desc {
-  color: #e2deff;
+  color: #d4d4d4;
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   line-height: var(--line-height-base);
@@ -158,14 +158,14 @@
 
 .management-highlight-banner__cta {
   background-color: #ffffff;
-  border: 1px solid #e7e8f2;
+  border: 1px solid #e5e5e5;
   border-radius: var(--radius-control);
   min-height: var(--control-height-btn);
   padding: 11px var(--space-18);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-violet);
+  color: #0a0a0a;
   font-size: var(--text-md);
   font-weight: var(--weight-bold);
   line-height: var(--line-height-base);
@@ -175,7 +175,7 @@
 }
 
 .management-highlight-banner__cta:hover {
-  background-color: #f8f6ff;
+  background-color: #f4f4f5;
 }
 
 /* --- Grille des 4 Chiffres clés / KPI (2:59231 Bureau / 2:59365 Mobile) --- */
@@ -1054,7 +1054,7 @@
   position: fixed;
   inset: 0;
   z-index: 200;
-  background-color: rgba(15, 17, 35, 0.55);
+  background-color: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
@@ -1066,7 +1066,7 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  box-shadow: 0 20px 48px rgba(20, 18, 48, 0.22);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
   padding: var(--space-24);
   width: 100%;
   max-width: 440px;
@@ -1484,14 +1484,14 @@
 }
 
 .management-status-badge--former {
-  background-color: #f0efe9;
-  color: #57534e;
+  background-color: #f4f4f5;
+  color: #525252;
 }
 
 .management-bureau-section {
   background-color: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border-subtle, #e6e5e0);
-  border-radius: 16px;
+  border: 1px solid var(--color-border, #e5e5e5);
+  border-radius: 12px;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -1516,7 +1516,7 @@
 .management-bureau-section__desc {
   margin: 0;
   font-size: 0.88rem;
-  color: var(--color-text-secondary, #57534e);
+  color: var(--color-text-secondary, #525252);
   max-width: 68ch;
 }
 
@@ -1532,9 +1532,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px;
-  border-radius: 12px;
-  border: 1px solid var(--color-border-subtle, #e6e5e0);
-  background-color: var(--color-surface-subtle, #faf9f6);
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #e5e5e5);
+  background-color: var(--color-surface-subtle, #fafafa);
   flex-wrap: wrap;
 }
 
@@ -1549,7 +1549,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-text-secondary, #78716c);
+  color: var(--color-text-secondary, #737373);
 }
 
 .management-bureau-card__name {
@@ -1561,7 +1561,7 @@
 .management-bureau-card__email {
   margin: 0 0 4px;
   font-size: 0.84rem;
-  color: var(--color-text-secondary, #57534e);
+  color: var(--color-text-secondary, #525252);
 }
 
 /* --- Visuels de couverture dans les vues de gestion --- */

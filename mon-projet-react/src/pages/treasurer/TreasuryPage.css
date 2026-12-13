@@ -213,11 +213,12 @@
 }
 
 .treasury-chart-legend__dot--income {
-  background-color: var(--color-violet);
+  background-color: var(--color-text-primary);
 }
 
 .treasury-chart-legend__dot--expense {
-  background-color: var(--color-coral);
+  background-color: var(--color-gray-400, #a3a3a3);
+  border: 1px solid var(--color-gray-600, #525252);
 }
 
 .treasury-chart-bars {
@@ -276,11 +277,13 @@
 }
 
 .treasury-chart-bar--income {
-  background: var(--gradient-brand);
+  background-color: var(--color-text-primary);
 }
 
 .treasury-chart-bar--expense {
-  background-color: var(--color-coral);
+  background-color: var(--color-gray-400, #a3a3a3);
+  border: 1px solid var(--color-gray-600, #525252);
+  border-bottom: none;
 }
 
 .treasury-chart-month__label {
@@ -339,7 +342,7 @@
 }
 
 .treasury-table__header {
-  background-color: #f9f9fd;
+  background-color: var(--color-bg);
   padding: var(--space-16);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -454,12 +457,13 @@
 }
 
 .treasury-type-badge--income {
-  background-color: var(--color-success-soft);
-  color: var(--color-success);
+  background-color: var(--color-text-primary);
+  color: var(--color-surface);
 }
 
 .treasury-type-badge--expense {
   background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
 }
 
@@ -746,7 +750,7 @@
   line-height: var(--line-height-base);
 }
 
-/* --- Thème sombre ([data-theme='dark']) --- */
+/* --- Thème sombre monochrome ([data-theme='dark']) --- */
 [data-theme='dark'] .treasury-table__header {
   background-color: rgba(255, 255, 255, 0.04);
 }
@@ -757,17 +761,17 @@
 
 [data-theme='dark'] .treasury-receipt-remove-btn {
   background-color: var(--color-surface);
-  color: #ff9aa2;
+  color: #ffffff;
 }
 
 [data-theme='dark'] .treasury-type-badge--income {
-  background-color: rgba(22, 132, 102, 0.22);
-  color: #5eead4;
+  background-color: #ffffff;
+  color: #0a0a0a;
 }
 
 [data-theme='dark'] .treasury-amount--income,
 [data-theme='dark'] .treasury-kpi-card__icon--income {
-  color: #5eead4;
+  color: #ffffff;
 }
 
 [data-theme='dark'] .treasury-type-badge--expense {
@@ -777,12 +781,12 @@
 
 [data-theme='dark'] .treasury-action-btn--delete,
 [data-theme='dark'] .treasury-error-banner {
-  background-color: rgba(204, 65, 76, 0.18);
-  color: #ff9aa2;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 [data-theme='dark'] .treasury-modal-field__error {
-  color: #ff9aa2;
+  color: #ffffff;
 }
 
 [data-theme='dark'] .treasury-info-banner,
@@ -794,7 +798,7 @@
 [data-theme='dark'] .treasury-action-btn--edit,
 [data-theme='dark'] .treasury-page-btn:not(.treasury-page-btn--active),
 [data-theme='dark'] .treasury-type-toggle__btn:not(.treasury-type-toggle__btn--active) {
-  color: #c4b5fd;
+  color: #e5e5e5;
 }
 
 /* --- Responsive Tablette & Mobile --- */

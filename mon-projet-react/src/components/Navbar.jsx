@@ -1,24 +1,80 @@
-import { Link, NavLink } from 'react-router-dom';
-import { useState } from 'react';
-import sparklesIcon from '../assets/icons/sparkles.svg';
-import menuIcon from '../assets/icons/menu.svg';
-import closeIcon from '../assets/icons/close.svg';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import './Navbar.css';
 
-function Navbar() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const closeMenu = () => setMobileMenuOpen(false);
+function MenuToggleIcon({ open }) {
+  if (open) {
+    return (
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 20 20"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M15 5L5 15M5 5L15 15"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
 
   return (
-    <header className="navbar">
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 5.5H17M3 10H17M3 14.5H17"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function Navbar() {
+  const location = useLocation();
+  const isHomePage = location.pathname === '/';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 36);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
+
+  const closeMenu = () => setMobileMenuOpen(false);
+  const isOverlayHero = isHomePage && !isScrolled && !mobileMenuOpen;
+
+  return (
+    <header
+      className={`navbar ${isHomePage ? 'navbar--fixed' : ''} ${
+        isOverlayHero ? 'navbar--overlay' : 'navbar--solid'
+      }`}
+    >
       <div className="navbar__container">
         <Link to="/" className="navbar__brand" onClick={closeMenu}>
-          <span className="navbar__logo-symbol">
-            <img src={sparklesIcon} alt="" className="navbar__logo-icon" />
+          <span className="navbar__logo-mark" aria-hidden="true">
+            E
           </span>
-          <span className="navbar__logo-text">agora</span>
-          <span className="navbar__logo-campus">LYON 2</span>
+          <span className="navbar__logo-text">ELITE</span>
+          <span className="navbar__logo-campus">AGADIR</span>
         </Link>
 
         <nav className="navbar__links" aria-label="Navigation principale">
@@ -42,6 +98,9 @@ function Navbar() {
           <Link to="/evenements#annonces" className="navbar__link">
             Annonces
           </Link>
+          <Link to="/adhesion" className="navbar__link">
+            Adhérer
+          </Link>
           <Link to="/connexion" className="navbar__login-btn">
             Se connecter
           </Link>
@@ -54,11 +113,7 @@ function Navbar() {
           aria-expanded={mobileMenuOpen}
           aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
         >
-          <img
-            src={mobileMenuOpen ? closeIcon : menuIcon}
-            alt=""
-            className="navbar__mobile-toggle-icon"
-          />
+          <MenuToggleIcon open={mobileMenuOpen} />
         </button>
       </div>
 
@@ -89,6 +144,13 @@ function Navbar() {
             onClick={closeMenu}
           >
             Annonces
+          </Link>
+          <Link
+            to="/adhesion"
+            className="navbar__mobile-link"
+            onClick={closeMenu}
+          >
+            Adhérer à ELITE
           </Link>
           <Link
             to="/connexion"

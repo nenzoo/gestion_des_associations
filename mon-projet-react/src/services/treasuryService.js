@@ -218,7 +218,7 @@ export function parseAndValidateTreasuryAmount(rawAmount) {
         field: 'amount',
         code: 'INVALID_AMOUNT',
         error:
-          'Le montant doit être un nombre valide strictement supérieur à 0 € (ex: 120 ou 45,50).',
+          'Le montant doit être un nombre valide strictement supérieur à 0 DH (ex: 120 ou 45,50).',
       };
     }
 
@@ -236,7 +236,7 @@ export function parseAndValidateTreasuryAmount(rawAmount) {
         field: 'amount',
         code: 'INVALID_AMOUNT',
         error:
-          'Le montant doit être un nombre valide strictement supérieur à 0 € (ex: 120 ou 45,50).',
+          'Le montant doit être un nombre valide strictement supérieur à 0 DH (ex: 120 ou 45,50).',
       };
     }
 
@@ -247,7 +247,7 @@ export function parseAndValidateTreasuryAmount(rawAmount) {
         field: 'amount',
         code: 'INVALID_AMOUNT',
         error:
-          'Le montant doit être un nombre valide strictement supérieur à 0 € (ex: 120 ou 45,50).',
+          'Le montant doit être un nombre valide strictement supérieur à 0 DH (ex: 120 ou 45,50).',
       };
     }
 
@@ -262,7 +262,7 @@ export function parseAndValidateTreasuryAmount(rawAmount) {
     field: 'amount',
     code: 'INVALID_AMOUNT',
     error:
-      'Le montant doit être un nombre valide strictement supérieur à 0 € (ex: 120 ou 45,50).',
+      'Le montant doit être un nombre valide strictement supérieur à 0 DH (ex: 120 ou 45,50).',
   };
 }
 
@@ -330,14 +330,14 @@ export function formatTreasuryCurrency(
 
   if (withSign && type) {
     const prefix = type === TRANSACTION_TYPES.INCOME ? '+' : '−';
-    return `${prefix}${formattedNumber} €`;
+    return `${prefix}${formattedNumber} DH`;
   }
 
   if (safeAmount < 0) {
-    return `−${formattedNumber} €`;
+    return `−${formattedNumber} DH`;
   }
 
-  return `${formattedNumber} €`;
+  return `${formattedNumber} DH`;
 }
 
 function formatCompactActivityAmount(amount) {
@@ -355,7 +355,7 @@ function formatCompactActivityAmount(amount) {
     .format(absValue)
     .replace(/\u202f|\u00a0/g, ' ');
 
-  return `${formattedNumber} €`;
+  return `${formattedNumber} DH`;
 }
 
 /**
@@ -784,10 +784,10 @@ function computeMonthlyChartFromList(transactions = []) {
       key: b.key,
       label: b.label,
       income: b.income,
-      incomeText: `${Math.round(b.income)} €`,
+      incomeText: `${Math.round(b.income)} DH`,
       incomeHeightPx,
       expense: b.expense,
-      expenseText: `${Math.round(b.expense)} €`,
+      expenseText: `${Math.round(b.expense)} DH`,
       expenseHeightPx,
     };
   });

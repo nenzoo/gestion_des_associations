@@ -120,7 +120,7 @@ function MembershipSentPage() {
         </div>
 
         <div className="auth-step-item">
-          <p className="auth-step-item__title">3. Bienvenue chez Agora</p>
+          <p className="auth-step-item__title">3. Bienvenue chez ELITE</p>
           <p className="auth-step-item__desc">
             Connecte-toi et inscris-toi aux événements.
           </p>

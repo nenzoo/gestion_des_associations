@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { getTrustAvatars } from '../../services/authService';
 import sparklesIcon from '../../assets/icons/sparkles.svg';
-import authCampusImg from '../../assets/images/auth-campus.png';
+import heroEliteImg from '../../assets/images/hero-elite.jpg';
 import './AuthPages.css';
 
 function AuthSplitShell({ children }) {
@@ -19,8 +19,8 @@ function AuthSplitShell({ children }) {
               className="auth-header__logo-icon"
             />
           </span>
-          <span className="auth-header__logo-text">agora</span>
-          <span className="auth-header__logo-campus">LYON 2</span>
+          <span className="auth-header__logo-text">ELITE</span>
+          <span className="auth-header__logo-campus">AGADIR</span>
         </Link>
 
         <Link to="/" className="auth-header__back-link">
@@ -33,7 +33,7 @@ function AuthSplitShell({ children }) {
         {/* Colonne gauche Desktop : Esprit campus */}
         <aside className="auth-campus">
           <span className="auth-campus__badge">
-            L’ASSOCIATION QUI VOUS RASSEMBLE
+            CENTRE D’EXCELLENCE IT D’AGADIR · UNIVERSITÉ IBN ZOHR
           </span>
 
           <h1 className="auth-campus__title">
@@ -44,14 +44,15 @@ function AuthSplitShell({ children }) {
           </h1>
 
           <p className="auth-campus__description">
-            Vos rencontres, vos projets, votre campus. Tout commence avec Agora,
-            à l’Université Lumière Lyon 2.
+            Vos projets, vos rencontres, votre communauté technologique. Tout
+            commence avec ELITE, au Centre d’Excellence IT d’Agadir (Université
+            Ibn Zohr).
           </p>
 
           <div className="auth-campus__media">
             <img
-              src={authCampusImg}
-              alt="Vie étudiante à l'Université Lumière Lyon 2"
+              src={heroEliteImg}
+              alt="Étudiants collaborant au sein de l'association ELITE"
               className="auth-campus__image"
             />
           </div>
@@ -75,7 +76,7 @@ function AuthSplitShell({ children }) {
       {/* Pied de page (2:58447 / 2:58261 / 2:58359) */}
       <footer className="auth-footer">
         <p className="auth-footer__text">
-          © 2026 Agora · Confidentialité · Besoin d’aide ?
+          © 2026 ELITE · Centre d’Excellence IT d’Agadir · Université Ibn Zohr
         </p>
       </footer>
     </div>

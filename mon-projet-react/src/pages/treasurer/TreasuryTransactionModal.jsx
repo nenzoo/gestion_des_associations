@@ -441,14 +441,14 @@ function TreasuryTransactionModal({
             )}
           </div>
 
-          {/* Montant (€) * et Date * (2:62466) */}
+          {/* Montant (DH) * et Date * (2:62466) */}
           <div className="management-modal__grid-2">
             <div className="management-modal__field">
               <label
                 className="management-modal__label"
                 htmlFor="treasury-trx-amount"
               >
-                Montant (€) *
+                Montant (DH) *
               </label>
               <input
                 id="treasury-trx-amount"

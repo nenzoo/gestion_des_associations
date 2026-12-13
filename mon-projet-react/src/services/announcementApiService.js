@@ -30,7 +30,7 @@ export function normalizeApiAnnouncement(apiAnn) {
   }
 
   const authorName =
-    apiAnn.auteur?.nom_complet || 'Bureau Agora';
+    apiAnn.auteur?.nom_complet || 'Bureau ELITE';
   const content = String(apiAnn.contenu || '');
   const publishedIso = apiAnn.date_publication || apiAnn.created_at || null;
 
@@ -45,7 +45,7 @@ export function normalizeApiAnnouncement(apiAnn) {
     dateIso: publishedIso,
     date: formatAnnouncementDate(publishedIso),
     authorName,
-    author: `Par ${authorName} · Bureau Agora`,
+    author: `Par ${authorName} · Bureau ELITE`,
     publicationStatus: 'Publiée',
     visibilityNote: 'Visible sur le site public et dans l’espace membre',
     utilisateurId: apiAnn.utilisateur_id ?? null,

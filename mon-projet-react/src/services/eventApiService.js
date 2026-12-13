@@ -5,6 +5,7 @@ import { EVENT_CATEGORIES } from '../data/publicMockData.js';
 import { EVENT_PUBLICATION_STATUS } from '../data/managementMockData.js';
 import { STUDENT_REGISTRATION_LABELS } from '../data/studentMockData.js';
 import { apiClient, ensureCsrfCookie, extractApiError } from './apiClient.js';
+import { formatDecimalToMad } from '../utils/currency.js';
 
 const IMAGE_BY_CATEGORY = {
   Soirée: eventLumieresImg,
@@ -24,15 +25,10 @@ function formatRemainingSeatsText(seats) {
 }
 
 function formatPriceText(tarifString) {
-  const raw = String(tarifString ?? '0.00').trim();
-  const [intPart = '0', decPart = '00'] = raw.split('.');
-  if (Number(intPart) === 0 && Number(decPart) === 0) {
-    return 'Gratuit';
-  }
-  if (decPart === '00') {
-    return `${Number(intPart)} €`;
-  }
-  return `${Number(intPart)},${decPart} €`;
+  return formatDecimalToMad(tarifString, {
+    omitZeroCents: true,
+    freeLabel: 'Gratuit',
+  });
 }
 
 function formatEventDateFields(isoDate) {

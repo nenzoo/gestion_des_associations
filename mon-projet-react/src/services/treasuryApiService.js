@@ -5,9 +5,10 @@ import {
   TREASURY_REFERENCE_META,
 } from '../data/treasuryMockData.js';
 import { apiClient, ensureCsrfCookie, extractApiError } from './apiClient.js';
+import { CURRENCY_SYMBOL, formatCentsToMad } from '../utils/currency.js';
 
 const MAX_CHART_BAR_HEIGHT_PX = 110;
-const MAX_AMOUNT_CENTS = 9999999999; // DECIMAL(10,2) : 99 999 999,99 €
+const MAX_AMOUNT_CENTS = 9999999999; // DECIMAL(10,2) : 99 999 999,99 DH
 
 const FRENCH_SHORT_MONTHS = [
   'janv.',
@@ -104,7 +105,7 @@ export function parseAndValidateAmountCents(raw) {
     return {
       ok: false,
       field: 'amount',
-      error: 'Le montant dépasse la limite autorisée (99 999 999,99 €).',
+      error: `Le montant dépasse la limite autorisée (99 999 999,99 ${CURRENCY_SYMBOL}).`,
     };
   }
 
@@ -115,7 +116,7 @@ export function parseAndValidateAmountCents(raw) {
     return {
       ok: false,
       field: 'amount',
-      error: 'Le montant doit être strictement supérieur à 0 €.',
+      error: `Le montant doit être strictement supérieur à 0 ${CURRENCY_SYMBOL}.`,
     };
   }
 
@@ -123,7 +124,7 @@ export function parseAndValidateAmountCents(raw) {
     return {
       ok: false,
       field: 'amount',
-      error: 'Le montant dépasse la limite autorisée (99 999 999,99 €).',
+      error: `Le montant dépasse la limite autorisée (99 999 999,99 ${CURRENCY_SYMBOL}).`,
     };
   }
 
@@ -143,28 +144,18 @@ export function formatCentsToFrenchCurrency(
   centsInput,
   { withSign = false, type = null, omitZeroCents = false } = {}
 ) {
-  const safeCents = Number.isSafeInteger(centsInput) ? centsInput : 0;
-  const isNegative = safeCents < 0;
-  const absCents = Math.abs(safeCents);
-  const units = Math.trunc(absCents / 100);
-  const remainder = absCents % 100;
+  const sign =
+    withSign && type
+      ? type === TRANSACTION_TYPES.INCOME
+        ? '+'
+        : '-'
+      : null;
 
-  const groupedUnits = String(units).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  const formattedNumber =
-    omitZeroCents && remainder === 0
-      ? groupedUnits
-      : `${groupedUnits},${String(remainder).padStart(2, '0')}`;
-
-  if (withSign && type) {
-    const prefix = type === TRANSACTION_TYPES.INCOME ? '+' : '−';
-    return `${prefix}${formattedNumber} €`;
-  }
-
-  if (isNegative) {
-    return `−${formattedNumber} €`;
-  }
-
-  return `${formattedNumber} €`;
+  return formatCentsToMad(centsInput, {
+    withSign: Boolean(sign),
+    sign,
+    omitZeroCents,
+  });
 }
 
 export function formatCentsToInputString(centsInput) {
@@ -340,8 +331,8 @@ function buildDynamicMeta(summary) {
 
   const chartPeriodNote =
     summary.firstDateIso && summary.lastDateIso
-      ? `Cumul du ${formatFrenchShortDate(summary.firstDateIso)} au ${formatFrenchShortDate(summary.lastDateIso)} · Solde initial : 0,00 €`
-      : 'Cumul sur les opérations enregistrées · Solde initial : 0,00 €';
+      ? `Cumul du ${formatFrenchShortDate(summary.firstDateIso)} au ${formatFrenchShortDate(summary.lastDateIso)} · Solde initial : 0,00 ${CURRENCY_SYMBOL}`
+      : `Cumul sur les opérations enregistrées · Solde initial : 0,00 ${CURRENCY_SYMBOL}`;
 
   return {
     ...TREASURY_REFERENCE_META,
@@ -536,7 +527,7 @@ export function buildTreasuryCsv(transactions = []) {
     'Libellé',
     'Type',
     'Catégorie',
-    'Montant (€)',
+    `Montant (${CURRENCY_SYMBOL})`,
     'Note / référence',
     'Justificatif',
   ]

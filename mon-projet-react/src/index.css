@@ -1,43 +1,61 @@
 /* ==========================================================================
-   AGORA · DESIGN SYSTEM 1.0 (Extrait de la bibliothèque Figma 2:61757)
-   Police : Plus Jakarta Sans | Grille : 8 px | Bureau 1440 px / Mobile 390 px
+   ELITE · DESIGN SYSTEM MONOCHROME (Noir, Blanc & Nuances de Gris)
+   Association étudiante · Centre d'Excellence IT d'Agadir · Université Ibn Zohr
+   Police : Plus Jakarta Sans | Grille : 8 px
    ========================================================================== */
 
 :root {
-  /* --- Palette principale (Fondations · Couleurs) --- */
-  --color-violet: #6c4cf1;
-  --color-blue: #3b82f6;
-  --color-coral: #ff6b6b;
-  --color-ink: #20223d;
-  --color-bg: #f5f6fc;
-  --color-success: #168466;
-  --color-warning: #a96b12;
-  --color-danger-text: #c64451;
-  --color-danger-btn: #cc414c;
+  /* --- Palette monochrome stricte (Noir, Blanc, Gris uniquement) --- */
+  --color-black: #0a0a0a;
+  --color-white: #ffffff;
+  --color-gray-50: #fafafa;
+  --color-gray-100: #f4f4f5;
+  --color-gray-200: #e5e5e5;
+  --color-gray-300: #d4d4d4;
+  --color-gray-400: #a3a3a3;
+  --color-gray-500: #737373;
+  --color-gray-600: #525252;
+  --color-gray-700: #404040;
+  --color-gray-800: #262626;
+  --color-gray-900: #171717;
+
+  /* --- Jetons sémantiques mappés en monochrome (compatibilité composants) --- */
+  --color-violet: #0a0a0a;
+  --color-blue: #262626;
+  --color-coral: #404040;
+  --color-ink: #0a0a0a;
+  --color-bg: #fafafa;
+  --color-success: #171717;
+  --color-warning: #262626;
+  --color-danger-text: #0a0a0a;
+  --color-danger-btn: #171717;
 
   /* --- Surfaces et textes --- */
   --color-surface: #ffffff;
-  --color-surface-navbar: rgba(255, 255, 255, 0.91);
-  --color-surface-glass: rgba(255, 255, 255, 0.93);
-  --color-surface-counter: rgba(255, 255, 255, 0.72);
-  --color-border: #e7e8f2;
-  --color-text-primary: #20223d;
-  --color-text-secondary: #74768d;
+  --color-surface-subtle: #f4f4f5;
+  --color-surface-navbar: rgba(255, 255, 255, 0.94);
+  --color-surface-glass: rgba(255, 255, 255, 0.94);
+  --color-surface-counter: rgba(255, 255, 255, 0.85);
+  --color-border: #e5e5e5;
+  --color-border-subtle: #e5e5e5;
+  --color-border-strong: #171717;
+  --color-text-primary: #0a0a0a;
+  --color-text-secondary: #525252;
   --color-text-on-brand: #ffffff;
-  --color-text-on-brand-muted: #e8e3ff;
+  --color-text-on-brand-muted: #d4d4d4;
 
-  /* --- Fonds de badges, puces et alertes --- */
-  --color-violet-soft: #efebff;
-  --color-success-soft: #e7f6ef;
-  --color-warning-soft: #fff4de;
-  --color-danger-soft: #fff0f0;
+  /* --- Fonds de badges, puces et alertes (nuances de gris uniquement) --- */
+  --color-violet-soft: #f2f2f2;
+  --color-success-soft: #f2f2f2;
+  --color-warning-soft: #ececec;
+  --color-danger-soft: #e8e8e8;
 
-  /* --- Dégradés --- */
-  --gradient-brand: linear-gradient(90deg, #6c4cf1 0%, #3b82f6 100%);
-  --gradient-pastel: linear-gradient(90deg, #f0eaff 0%, #eaf3ff 100%);
+  /* --- Fonds d'accent (sans dégradé coloré) --- */
+  --gradient-brand: #0a0a0a;
+  --gradient-pastel: #f4f4f5;
 
-  /* --- Ombres --- */
-  --shadow-card: 0px 6px 24px 0px rgba(38, 32, 77, 0.03);
+  /* --- Ombres minimalistes --- */
+  --shadow-card: 0px 1px 2px rgba(0, 0, 0, 0.04);
 
   /* --- Typographie (Plus Jakarta Sans) --- */
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -69,7 +87,7 @@
   --weight-bold: 700;
   --weight-extrabold: 800;
 
-  /* --- Espacements (Grille de 8 px + valeurs exactes Figma) --- */
+  /* --- Espacements (Grille de 8 px) --- */
   --space-4: 4px;
   --space-8: 8px;
   --space-12: 12px;
@@ -87,19 +105,19 @@
   --space-80: 80px;
   --space-100: 100px;
 
-  /* --- Rayons de bordure (Surfaces et rythme) --- */
-  --radius-badge: 7px;
-  --radius-control: 10px;
-  --radius-sm: 12px;
-  --radius-card: 16px;
-  --radius-hero: 24px;
+  /* --- Rayons de bordure --- */
+  --radius-badge: 6px;
+  --radius-control: 8px;
+  --radius-sm: 10px;
+  --radius-card: 12px;
+  --radius-hero: 16px;
   --radius-pill: 100px;
 
   /* --- Dimensions des contrôles et icônes --- */
   --control-height-sm: 34px;
   --control-height-btn: 46px;
   --control-height-input: 48px;
-  --navbar-height: 80px;
+  --navbar-height: 76px;
   --sidebar-width: 232px;
   --icon-size-sm: 16px;
   --icon-size-md: 18px;
@@ -108,15 +126,29 @@
   --icon-size-xl: 36px;
 }
 
-/* --- Thème sombre (Extrait de Tableau de bord · Sombre 2:59477) --- */
+/* --- Thème sombre monochrome pur --- */
 [data-theme='dark'] {
-  --color-bg: #111324;
-  --color-surface: #1c1f35;
-  --color-surface-navbar: #1c1f35;
-  --color-border: #30344d;
-  --color-text-primary: #f2f2ff;
-  --color-text-secondary: #a4a8c3;
-  --color-violet-soft: #302955;
+  --color-bg: #0a0a0a;
+  --color-surface: #141414;
+  --color-surface-subtle: #1c1c1c;
+  --color-surface-navbar: rgba(10, 10, 10, 0.94);
+  --color-border: #2a2a2a;
+  --color-border-subtle: #2a2a2a;
+  --color-border-strong: #e5e5e5;
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #a3a3a3;
+  --color-violet: #fafafa;
+  --color-violet-soft: #262626;
+  --color-success: #fafafa;
+  --color-success-soft: #1f1f1f;
+  --color-warning: #e5e5e5;
+  --color-warning-soft: #242424;
+  --color-danger-text: #ffffff;
+  --color-danger-soft: #292929;
+  --gradient-brand: #262626;
+  --gradient-pastel: #171717;
+  --color-text-on-brand: #ffffff;
+  --color-text-on-brand-muted: #b5b5b5;
 }
 
 /* ==========================================================================
@@ -141,6 +173,7 @@ body {
   background-color: var(--color-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 #root {
@@ -169,4 +202,9 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
 }

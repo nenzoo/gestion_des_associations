@@ -106,7 +106,7 @@ const SIDEBAR_ITEMS = [
     to: '/etudiant/profil',
     label: 'Mon profil',
     mobileLabel: 'Profil',
-    breadcrumb: 'Agora / Mon profil',
+    breadcrumb: 'ELITE / Mon profil',
     Icon: UserRoundNavIcon,
     inMobileBar: true,
   },
@@ -114,7 +114,7 @@ const SIDEBAR_ITEMS = [
     to: '/etudiant/securite',
     label: 'Sécurité',
     mobileLabel: 'Sécurité',
-    breadcrumb: 'Agora / Sécurité',
+    breadcrumb: 'ELITE / Sécurité',
     Icon: LockKeyholeNavIcon,
     inMobileBar: true,
   },
@@ -122,7 +122,7 @@ const SIDEBAR_ITEMS = [
     to: '/etudiant/inscriptions',
     label: 'Mes inscriptions',
     mobileLabel: 'Inscriptions',
-    breadcrumb: 'Agora / Mes inscriptions',
+    breadcrumb: 'ELITE / Mes inscriptions',
     Icon: TicketNavIcon,
     inMobileBar: true,
   },
@@ -130,7 +130,7 @@ const SIDEBAR_ITEMS = [
     to: '/etudiant/evenements',
     label: 'Événements',
     mobileLabel: 'Événements',
-    breadcrumb: 'Agora / Événements',
+    breadcrumb: 'ELITE / Événements',
     Icon: CalendarDaysNavIcon,
     inMobileBar: false,
   },
@@ -218,16 +218,16 @@ function StudentLayout() {
             />
           </span>
           <span className="student-layout__brand-name" data-node-id="2:58664">
-            agora
+            ELITE
           </span>
           <span className="student-layout__brand-campus" data-node-id="2:58665">
-            LYON 2
+            AGADIR
           </span>
         </Link>
 
         {/* Sous-titre université (2:58666) */}
         <p className="student-layout__university" data-node-id="2:58666">
-          Université Lumière Lyon 2 · 2026–2027
+          Centre d’Excellence IT · Université Ibn Zohr
         </p>
 
         {/* Libellé section (2:58667) */}
@@ -309,8 +309,8 @@ function StudentLayout() {
                 className="student-layout__brand-icon"
               />
             </span>
-            <span className="student-layout__brand-name">agora</span>
-            <span className="student-layout__brand-campus">LYON 2</span>
+            <span className="student-layout__brand-name">ELITE</span>
+            <span className="student-layout__brand-campus">AGADIR</span>
           </Link>
 
           {/* Outils barre supérieure (2:58688 / 2:58767) */}

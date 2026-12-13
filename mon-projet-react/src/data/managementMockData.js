@@ -45,11 +45,11 @@ export const DASHBOARD_REFERENCE_METRICS = {
   annualMembersGoal: 300,
   baseRefusedRequestsCount: 2,
   basePastEventsCount: 15,
-  treasuryBalanceText: '1 840 €',
+  treasuryBalanceText: '1 840 DH',
   treasuryNoteText: 'Trésorerie · Lecture seule',
   academicYearLabel: 'Année universitaire 2026–2027',
   dashboardDateLabel:
-    'Dimanche 8 novembre 2026 · Une belle semaine se prépare chez Agora.',
+    'Dimanche 8 novembre 2026 · Une belle semaine se prépare chez ELITE.',
 };
 
 /**
@@ -132,7 +132,7 @@ export const INITIAL_MEMBERSHIP_DECISIONS = [
     processedBy: 'Léa Moreau',
     processedAt: '2026-11-04',
     processedAtLabel: '4 nov. 2026',
-    reason: 'Certificat de scolarité Lyon 2 non conforme.',
+    reason: 'Certificat de scolarité non conforme.',
   },
 ];
 
@@ -231,7 +231,7 @@ export const EVENT_CAPACITY_BY_ID = {
     monthShort: 'NOV.',
     startIso: '2026-11-19T19:00:00',
     description:
-      'Grande soirée annuelle d’Agora à La Sucrière : concerts étudiants, scénographie lumineuse et rencontres.',
+      'Grande soirée annuelle d’ELITE : rencontres étudiantes, projets innovants et moments conviviaux.',
   },
   'evt-atelier-cv-cafe': {
     totalCapacity: 30,
@@ -247,7 +247,7 @@ export const EVENT_CAPACITY_BY_ID = {
     monthShort: 'NOV.',
     startIso: '2026-11-28T10:00:00',
     description:
-      'Matinée d’entraide et distribution de paniers solidaires pour les étudiants de Lyon 2.',
+      'Matinée d’entraide et distribution de paniers solidaires pour les étudiants d’Agadir.',
   },
 };
 
@@ -269,7 +269,7 @@ export const INITIAL_DRAFT_EVENTS = [
     dateInput: '2026-12-10',
     timeInput: '18:00',
     startIso: '2026-12-10T18:00:00',
-    location: 'Maison des étudiants, Lyon 7e',
+    location: 'Centre d’Excellence IT d’Agadir',
     totalCapacity: 80,
     remainingSeats: 80,
     remainingSeatsText: '80 places restantes',
@@ -288,10 +288,10 @@ export const INITIAL_PAST_EVENTS = [
     id: 'evt-past-rentree-agora',
     category: 'Soirée',
     dateBadge: '18 SEPT. 2026',
-    title: 'Soirée de rentrée Agora',
+    title: 'Soirée de rentrée ELITE',
     schedule: 'Vendredi 18 septembre · 19 h 30',
     startIso: '2026-09-18T19:30:00',
-    location: 'Campus Berges du Rhône · Cour d’honneur',
+    location: 'Université Ibn Zohr · Agadir',
     totalCapacity: 150,
     remainingSeats: 0,
     registeredCount: 150,
@@ -319,7 +319,7 @@ export const INITIAL_PAST_EVENTS = [
     title: 'Braderie solidaire d’automne',
     schedule: 'Samedi 17 octobre · 10 h 00',
     startIso: '2026-10-17T10:00:00',
-    location: 'Maison des étudiants, Lyon 7e',
+    location: 'Centre d’Excellence IT d’Agadir',
     totalCapacity: 70,
     remainingSeats: 0,
     registeredCount: 70,
@@ -340,7 +340,7 @@ export const INITIAL_BOARD_ACTIVITY_FEED = [
   {
     id: 'feed-depense-adam',
     timeLabel: 'Hier · 16 h 20',
-    text: 'Adam a ajouté une dépense de 472 €.',
+    text: 'Adam a ajouté une dépense de 472 DH.',
   },
   {
     id: 'feed-adhesion-noah',

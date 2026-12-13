@@ -83,7 +83,7 @@ function ActivateAccountPage() {
         </div>
         <h2 className="auth-intro__title">Active ton compte membre.</h2>
         <p className="auth-intro__subtitle">
-          Définis ton mot de passe personnel pour accéder à ton espace Agora et
+          Définis ton mot de passe personnel pour accéder à ton espace ELITE et
           t’inscrire aux événements.
         </p>
       </div>
@@ -131,7 +131,7 @@ function ActivateAccountPage() {
                 className="auth-input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="prenom.nom@univ-lyon2.fr"
+                placeholder="prenom.nom@edu.uiz.ac.ma"
                 readOnly={Boolean(emailFromUrl)}
                 required
               />

@@ -66,13 +66,13 @@ function PublicCatalogPage() {
       <section className="catalog-section">
         <div className="catalog-header">
           <p className="catalog-header__eyebrow">
-            LE RENDEZ-VOUS DES ÉTUDIANTS DE LYON 2
+            ELITE · CENTRE D’EXCELLENCE IT D’AGADIR · UNIVERSITÉ IBN ZOHR
           </p>
           <div className="catalog-header__presentation">
             <h1 className="catalog-header__title">Ton agenda, en mieux.</h1>
             <p className="catalog-header__subtitle">
-              Événements, rencontres et nouvelles du campus. Ne rate rien de la
-              vie d’Agora.
+              Événements, ateliers et nouvelles du campus. Ne rate rien de la
+              vie d’ELITE.
             </p>
           </div>
         </div>
