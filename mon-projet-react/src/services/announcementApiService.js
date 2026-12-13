@@ -24,6 +24,45 @@ function formatAnnouncementDate(isoDate) {
   }).format(date);
 }
 
+function formatAnnouncementFullDate(isoDate) {
+  if (!isoDate) {
+    return '—';
+  }
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) {
+    return '—';
+  }
+
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+function formatAnnouncementTime(isoDate) {
+  if (!isoDate) {
+    return '';
+  }
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  return new Intl.DateTimeFormat('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Africa/Casablanca',
+  }).format(date);
+}
+
+const AUTHOR_ROLE_LABELS = {
+  PRESIDENT: 'Présidence',
+  SECRETAIRE: 'Secrétariat',
+  TRESORIER: 'Trésorerie',
+  ADMINISTRATEUR: 'Administration',
+};
+
 export function normalizeApiAnnouncement(apiAnn) {
   if (!apiAnn || typeof apiAnn !== 'object') {
     return null;
@@ -31,8 +70,11 @@ export function normalizeApiAnnouncement(apiAnn) {
 
   const authorName =
     apiAnn.auteur?.nom_complet || 'Bureau ELITE';
+  const authorRoleCode = String(apiAnn.auteur?.role || '').toUpperCase();
+  const authorRoleLabel = AUTHOR_ROLE_LABELS[authorRoleCode] || 'Bureau ELITE';
   const content = String(apiAnn.contenu || '');
   const publishedIso = apiAnn.date_publication || apiAnn.created_at || null;
+  const updatedIso = apiAnn.updated_at || null;
 
   return {
     id: apiAnn.id,
@@ -44,7 +86,12 @@ export function normalizeApiAnnouncement(apiAnn) {
     excerpt: content,
     dateIso: publishedIso,
     date: formatAnnouncementDate(publishedIso),
+    fullDate: formatAnnouncementFullDate(publishedIso),
+    publishedTime: formatAnnouncementTime(publishedIso),
+    updatedIso,
+    updatedFullDate: formatAnnouncementFullDate(updatedIso),
     authorName,
+    authorRoleLabel,
     author: `Par ${authorName} · Bureau ELITE`,
     publicationStatus: 'Publiée',
     visibilityNote: 'Visible sur le site public et dans l’espace membre',
@@ -88,6 +135,41 @@ export async function fetchPublicAnnouncements({
     };
   } catch (error) {
     return extractApiError(error, 'Impossible de charger les annonces.');
+  }
+}
+
+export async function fetchPublicAnnouncementById(announcementId) {
+  const cleanId = String(announcementId ?? '').trim();
+  if (!/^\d+$/.test(cleanId)) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      error: 'L’annonce demandée est introuvable.',
+    };
+  }
+
+  try {
+    const response = await apiClient.get(`/api/annonces/${cleanId}`);
+    const announcement = normalizeApiAnnouncement(response.data?.annonce);
+    if (!announcement) {
+      return {
+        ok: false,
+        status: 404,
+        code: 'NOT_FOUND',
+        error: 'L’annonce demandée est introuvable.',
+      };
+    }
+
+    return {
+      ok: true,
+      announcement,
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible de charger cette annonce pour le moment.'
+    );
   }
 }
 

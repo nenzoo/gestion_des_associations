@@ -9,6 +9,7 @@ import ProtectedTreasuryRoute from './ProtectedTreasuryRoute';
 import ProtectedAdminRoute from './ProtectedAdminRoute';
 import HomePage from '../pages/public/HomePage';
 import PublicCatalogPage from '../pages/public/PublicCatalogPage';
+import AnnouncementDetailPage from '../pages/public/AnnouncementDetailPage';
 import LoginPage from '../pages/auth/LoginPage';
 import ActivateAccountPage from '../pages/auth/ActivateAccountPage';
 import MembershipRequestPage from '../pages/auth/MembershipRequestPage';
@@ -55,6 +56,7 @@ function AppRoutes() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/evenements" element={<PublicCatalogPage />} />
+        <Route path="/annonces/:id" element={<AnnouncementDetailPage />} />
       </Route>
 
       {/* Vues d'authentification et d'adhésion (avec leur propre en-tête/pied minimaliste Figma) */}
