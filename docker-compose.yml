@@ -26,7 +26,7 @@ services:
     container_name: clubmanager-backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/var/www/html
       - clubmanager_backend_vendor:/var/www/html/vendor
@@ -43,7 +43,7 @@ services:
     container_name: clubmanager-frontend
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
       CHOKIDAR_USEPOLLING: "true"
