@@ -15,7 +15,10 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
   const [profile, setProfile] = useState(initialProfile);
   const [firstName, setFirstName] = useState(initialProfile?.firstName || '');
   const [lastName, setLastName] = useState(initialProfile?.lastName || '');
-  const [email, setEmail] = useState(initialProfile?.email || '');
+  const isOfficer = Boolean(authUser?.institutionalEmail);
+  const [email, setEmail] = useState(
+    (isOfficer ? authUser?.personalEmail : '') || initialProfile?.email || ''
+  );
   const [studyTrack, setStudyTrack] = useState(
     initialProfile?.studyTrack || ''
   );
@@ -143,15 +146,40 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
                 </div>
               </div>
 
-              {/* Champ · E-mail personnel (connexion) (2:58724) */}
+              {isOfficer && (
+                <div className="student-field">
+                  <label
+                    className="student-field__label"
+                    htmlFor="officer-institutional-email"
+                  >
+                    Identifiant de connexion (institutionnel)
+                  </label>
+                  <div className="student-input-wrapper student-input-wrapper--readonly">
+                    <input
+                      id="officer-institutional-email"
+                      type="email"
+                      className="student-input"
+                      value={authUser.email}
+                      readOnly
+                      aria-readonly="true"
+                    />
+                  </div>
+                  <p className="student-field__hint">
+                    Adresse institutionnelle utilisée pour vous connecter à
+                    votre espace ELITE (non modifiable).
+                  </p>
+                </div>
+              )}
+
+              {/* Champ · E-mail personnel ou universitaire (2:58724) */}
               <div className="student-field" data-node-id="2:58724">
                 <label
                   className="student-field__label"
                   htmlFor="student-email"
                   data-node-id="2:58725"
                 >
-                  {authUser?.institutionalEmail
-                    ? 'E-mail personnel (connexion)'
+                  {isOfficer
+                    ? 'E-mail personnel (contact & récupération)'
                     : 'E-mail universitaire'}
                 </label>
                 <div className="student-input-wrapper" data-node-id="2:58726">
@@ -165,33 +193,11 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
                   />
                 </div>
                 <p className="student-field__hint" data-node-id="2:58728">
-                  Une modification nécessite de vérifier la nouvelle adresse.
+                  {isOfficer
+                    ? 'Conservée indépendamment de votre fonction au bureau pour les notifications personnelles.'
+                    : 'Une modification nécessite de vérifier la nouvelle adresse.'}
                 </p>
               </div>
-
-              {authUser?.institutionalEmail && (
-                <div className="student-field">
-                  <label
-                    className="student-field__label"
-                    htmlFor="officer-institutional-email"
-                  >
-                    Adresse institutionnelle (fonction)
-                  </label>
-                  <div className="student-input-wrapper student-input-wrapper--readonly">
-                    <input
-                      id="officer-institutional-email"
-                      type="email"
-                      className="student-input"
-                      value={authUser.institutionalEmail}
-                      readOnly
-                    />
-                  </div>
-                  <p className="student-field__hint">
-                    Adresse officielle rattachée à votre fonction au bureau
-                    ELITE (non modifiable).
-                  </p>
-                </div>
-              )}
 
               {/* Champ · Numéro étudiant en lecture seule (2:58729) */}
               <div className="student-field" data-node-id="2:58729">

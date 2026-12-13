@@ -266,8 +266,11 @@ function ManagementDashboardPage() {
             </p>
             {user?.institutionalEmail && (
               <p className="management-page-header__subtitle">
-                Adresse institutionnelle :{' '}
-                <strong>{user.institutionalEmail}</strong>
+                Identifiant de connexion (institutionnel) :{' '}
+                <strong>{user.email}</strong>
+                {user.personalEmail && user.personalEmail !== user.email
+                  ? ` · E-mail personnel : ${user.personalEmail}`
+                  : ''}
               </p>
             )}
           </div>

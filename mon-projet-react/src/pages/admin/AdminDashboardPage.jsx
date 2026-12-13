@@ -293,10 +293,10 @@ function AdminDashboardPage() {
           <div className="admin-topbar__actions">
             {user && (
               <span className="admin-topbar__identity">
-                {user.firstName} {user.lastName}
-                {user.institutionalEmail
-                  ? ` · ${user.institutionalEmail} (connexion : ${user.email})`
-                  : ` · ${user.email}`}
+                {user.firstName} {user.lastName} · {user.email}
+                {user.personalEmail && user.personalEmail !== user.email
+                  ? ` (perso : ${user.personalEmail})`
+                  : ''}
               </span>
             )}
             <button
@@ -460,7 +460,7 @@ function AdminDashboardPage() {
                     htmlFor="admin-pres-email"
                     className="admin-form__label"
                   >
-                    Adresse e-mail *
+                    Adresse e-mail personnelle *
                   </label>
                   <input
                     id="admin-pres-email"
@@ -535,7 +535,9 @@ function AdminDashboardPage() {
 
               <div className="admin-form__footer">
                 <p className="admin-form__note">
-                  Rôle attribué automatiquement : <strong>Présidente</strong>.
+                  Rôle attribué automatiquement : <strong>Présidente</strong> ·
+                  Identifiant de connexion : <strong>president@uiz.ma</strong>{' '}
+                  (lien d’activation envoyé à l’adresse personnelle).
                 </p>
                 <button
                   type="submit"
@@ -576,18 +578,18 @@ function AdminDashboardPage() {
                     </div>
                     <div className="admin-president-summary__item">
                       <span className="admin-president-summary__label">
-                        Adresse institutionnelle
+                        Identifiant de connexion (institutionnel)
                       </span>
                       <span className="admin-president-summary__value">
-                        {president.institutionalEmail || 'Non attribuée'}
+                        {president.email}
                       </span>
                     </div>
                     <div className="admin-president-summary__item">
                       <span className="admin-president-summary__label">
-                        E-mail personnel (connexion)
+                        E-mail personnel
                       </span>
                       <span className="admin-president-summary__value">
-                        {president.email}
+                        {president.personalEmail || 'Non renseigné'}
                       </span>
                     </div>
                     <div className="admin-president-summary__item">
@@ -683,14 +685,15 @@ function AdminDashboardPage() {
                         {account.fullName}
                       </h3>
                       <p className="admin-access-row__meta">
-                        {account.roleLabel} · Connexion : {account.email}
+                        {account.roleLabel} · Connexion :{' '}
+                        <strong>{account.email}</strong>
                       </p>
-                      {account.institutionalEmail && (
-                        <p className="admin-access-row__meta">
-                          Adresse institutionnelle :{' '}
-                          <strong>{account.institutionalEmail}</strong>
-                        </p>
-                      )}
+                      {account.personalEmail &&
+                        account.personalEmail !== account.email && (
+                          <p className="admin-access-row__meta">
+                            E-mail personnel : {account.personalEmail}
+                          </p>
+                        )}
                     </div>
 
                     <div className="admin-access-row__controls">

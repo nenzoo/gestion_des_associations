@@ -20,20 +20,20 @@ const DEV_TEST_PROFILES = [
     email: 'sarah.lefevre@univ-lyon2.fr',
   },
   {
-    label: 'Emma Martin (Présidente)',
-    email: 'emma.martin@univ-lyon2.fr',
+    label: 'Emma Martin (Présidente · president@uiz.ma)',
+    email: 'president@uiz.ma',
   },
   {
-    label: 'Léa Moreau (Secrétaire)',
-    email: 'lea.moreau@univ-lyon2.fr',
+    label: 'Léa Moreau (Secrétaire · secretaire@uiz.ma)',
+    email: 'secretaire@uiz.ma',
   },
   {
-    label: 'Adam Benali (Trésorier)',
-    email: 'adam.benali@univ-lyon2.fr',
+    label: 'Adam Benali (Trésorier · tresorier@uiz.ma)',
+    email: 'tresorier@uiz.ma',
   },
   {
-    label: 'Admin système',
-    email: 'admin@clubmanager.fr',
+    label: 'Admin système (admin@uiz.ma)',
+    email: 'admin@uiz.ma',
   },
 ];
 
@@ -192,7 +192,7 @@ function LoginPage() {
         {/* Champ · E-mail universitaire (2:58427 & 2:58464) */}
         <div className="auth-field">
           <label className="auth-field__label" htmlFor="login-email">
-            E-mail universitaire
+            E-mail de connexion
           </label>
           <div
             className={`auth-input-wrapper auth-input-wrapper--active ${
@@ -205,10 +205,14 @@ function LoginPage() {
               className="auth-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="prenom.nom@edu.uiz.ac.ma"
+              placeholder="prenom.nom@edu.uiz.ac.ma ou fonction@uiz.ma"
               required
             />
           </div>
+          <p className="auth-field__hint">
+            Étudiants : adresse personnelle · Responsables ELITE : adresse
+            institutionnelle (@uiz.ma).
+          </p>
         </div>
 
         {/* Champ · Mot de passe (2:58431 & 2:58468) */}
@@ -274,7 +278,7 @@ function LoginPage() {
             className="auth-forgot-link"
             onClick={() =>
               setFeedbackMessage(
-                'Un lien de réinitialisation fictif a été préparé pour ton adresse universitaire.'
+                'Les liens d’activation et de récupération sont envoyés exclusivement sur votre adresse e-mail personnelle. Contactez l’administration ELITE en cas de besoin.'
               )
             }
           >

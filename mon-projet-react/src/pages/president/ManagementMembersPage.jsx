@@ -511,15 +511,16 @@ function ManagementMembersPage() {
                         <p className="management-bureau-card__name">
                           {slot.holder.firstName} {slot.holder.lastName}
                         </p>
-                        {slot.holder.institutionalEmail && (
-                          <p className="management-bureau-card__email">
-                            Institutionnel :{' '}
-                            <strong>{slot.holder.institutionalEmail}</strong>
-                          </p>
-                        )}
                         <p className="management-bureau-card__email">
-                          Connexion : {slot.holder.email}
+                          Connexion (institutionnel) :{' '}
+                          <strong>{slot.holder.email}</strong>
                         </p>
+                        {slot.holder.personalEmail &&
+                          slot.holder.personalEmail !== slot.holder.email && (
+                            <p className="management-bureau-card__email">
+                              E-mail personnel : {slot.holder.personalEmail}
+                            </p>
+                          )}
                         <span
                           className={
                             slot.holder.compteActif === false
@@ -651,13 +652,18 @@ function ManagementMembersPage() {
                       className="management-table__secondary-text"
                       data-node-id="2:60120"
                     >
-                      {member.email}
+                      {member.institutionalEmail ? (
+                        <strong>{member.email}</strong>
+                      ) : (
+                        member.email
+                      )}
                     </p>
-                    {member.institutionalEmail && (
-                      <p className="management-table__secondary-text">
-                        Fonction : <strong>{member.institutionalEmail}</strong>
-                      </p>
-                    )}
+                    {member.personalEmail &&
+                      member.personalEmail !== member.email && (
+                        <p className="management-table__secondary-text">
+                          Personnel : {member.personalEmail}
+                        </p>
+                      )}
                   </div>
                 </div>
 
@@ -769,8 +775,18 @@ function ManagementMembersPage() {
                     className="management-table__secondary-text"
                     data-node-id="2:60223"
                   >
-                    {member.email}
+                    {member.institutionalEmail ? (
+                      <strong>{member.email}</strong>
+                    ) : (
+                      member.email
+                    )}
                   </p>
+                  {member.personalEmail &&
+                    member.personalEmail !== member.email && (
+                      <p className="management-table__secondary-text">
+                        Personnel : {member.personalEmail}
+                      </p>
+                    )}
                 </div>
 
                 <p className="management-table__text" data-node-id="2:60224">

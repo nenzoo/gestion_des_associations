@@ -62,6 +62,7 @@ export function normalizeApiUser(apiUser) {
     firstName: apiUser.prenom || '',
     lastName: apiUser.nom || '',
     email: apiUser.email || '',
+    personalEmail: apiUser.email_personnel || apiUser.email || '',
     institutionalEmail: apiUser.email_institutionnel || null,
     telephone: apiUser.telephone || '',
     studentNumber: apiUser.numero_etudiant || '',
@@ -140,7 +141,7 @@ export async function loginWithCredentials({
     return {
       ok: false,
       code: 'MISSING_CREDENTIALS',
-      error: 'Saisis ton adresse e-mail universitaire et ton mot de passe.',
+      error: 'Saisis ton adresse e-mail de connexion et ton mot de passe.',
     };
   }
 
