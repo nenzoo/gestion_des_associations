@@ -233,7 +233,6 @@ function LoginPage() {
               className="auth-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="prenom.nom@edu.uiz.ac.ma ou fonction@uiz.ma"
               autoComplete="email"
               required
             />
@@ -254,7 +253,6 @@ function LoginPage() {
               className="auth-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
               autoComplete="current-password"
               required
             />

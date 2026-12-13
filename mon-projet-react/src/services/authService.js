@@ -104,7 +104,7 @@ export function getInitialMembershipForm() {
 export function getInitialLoginForm() {
   return {
     ...INITIAL_LOGIN_FORM,
-    email: import.meta.env.DEV ? INITIAL_LOGIN_FORM.email : '',
+    email: '',
     password: '',
   };
 }

@@ -127,7 +127,6 @@ function MembershipRequestPage() {
                 className="auth-input"
                 value={formData.lastName}
                 onChange={handleChange('lastName')}
-                placeholder="Bennani"
                 autoComplete="family-name"
                 required
               />
@@ -145,7 +144,6 @@ function MembershipRequestPage() {
                 className="auth-input"
                 value={formData.firstName}
                 onChange={handleChange('firstName')}
-                placeholder="Salma"
                 autoComplete="given-name"
                 required
               />
@@ -164,7 +162,6 @@ function MembershipRequestPage() {
               className="auth-input"
               value={formData.email}
               onChange={handleChange('email')}
-              placeholder="prenom.nom@edu.uiz.ac.ma"
               autoComplete="email"
               required
             />
@@ -187,7 +184,6 @@ function MembershipRequestPage() {
               className="auth-input"
               value={formData.studentNumber}
               onChange={handleChange('studentNumber')}
-              placeholder="22610482"
               required
             />
           </div>
