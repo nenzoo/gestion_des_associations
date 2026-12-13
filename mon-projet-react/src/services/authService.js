@@ -62,6 +62,7 @@ export function normalizeApiUser(apiUser) {
     firstName: apiUser.prenom || '',
     lastName: apiUser.nom || '',
     email: apiUser.email || '',
+    institutionalEmail: apiUser.email_institutionnel || null,
     telephone: apiUser.telephone || '',
     studentNumber: apiUser.numero_etudiant || '',
     role: uiRole,

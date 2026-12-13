@@ -13,6 +13,11 @@ export async function fetchBureauOverview({ search = '' } = {}) {
       ok: true,
       secretaire: data.secretaire ? normalizeApiUser(data.secretaire) : null,
       tresorier: data.tresorier ? normalizeApiUser(data.tresorier) : null,
+      institutionalEmails:
+        data.adresses_institutionnelles &&
+        typeof data.adresses_institutionnelles === 'object'
+          ? data.adresses_institutionnelles
+          : {},
       candidats: Array.isArray(data.candidats)
         ? data.candidats.map(normalizeApiUser).filter(Boolean)
         : [],

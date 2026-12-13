@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Enums\StatutAdhesion;
+use App\Services\InstitutionalEmailService;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -133,6 +134,11 @@ class Utilisateur extends Authenticatable
             Role::SECRETAIRE => 'Secrétaire',
             Role::TRESORIER => 'Trésorier',
         };
+    }
+
+    public function institutionalEmail(): ?string
+    {
+        return app(InstitutionalEmailService::class)->resolveForUser($this);
     }
 
     /**

@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import EventCard from '../../components/EventCard';
 import AnnouncementCard from '../../components/AnnouncementCard';
-import { getAssociationStats } from '../../services/publicService';
+import {
+  fetchPublicInstitutionalContacts,
+  getAssociationStats,
+} from '../../services/publicService';
 import { fetchPublicEvents } from '../../services/eventApiService';
 import { fetchPublicAnnouncements } from '../../services/announcementApiService';
 import heroEliteImg from '../../assets/images/hero-elite.jpg';
@@ -13,6 +16,7 @@ function HomePage() {
 
   const [events, setEvents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
+  const [institutionalContacts, setInstitutionalContacts] = useState([]);
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
@@ -26,6 +30,11 @@ function HomePage() {
     fetchPublicAnnouncements({ limit: 2 }).then((result) => {
       if (active && result.ok) {
         setAnnouncements(result.announcements);
+      }
+    });
+    fetchPublicInstitutionalContacts().then((result) => {
+      if (active && result.ok) {
+        setInstitutionalContacts(result.contacts);
       }
     });
     return () => {
@@ -146,6 +155,19 @@ function HomePage() {
                   <dt>Localisation</dt>
                   <dd>Agadir, Maroc</dd>
                 </div>
+                {institutionalContacts.map((contact) => (
+                  <div key={contact.role} className="elite-institution-row">
+                    <dt>{contact.roleLabel}</dt>
+                    <dd>
+                      <a
+                        href={`mailto:${contact.email}`}
+                        className="elite-institution-link"
+                      >
+                        {contact.email}
+                      </a>
+                    </dd>
+                  </div>
+                ))}
               </dl>
             </aside>
           </div>

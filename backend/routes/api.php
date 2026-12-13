@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\EvenementController;
 use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\MembreController;
 use App\Http\Controllers\Api\OperationFinanciereController;
+use App\Http\Controllers\Api\PublicContactController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,9 @@ Route::get('/evenements/{evenement}', [EvenementController::class, 'show']);
 // Annonces publiques (lecture seule)
 Route::get('/annonces', [AnnonceController::class, 'index']);
 Route::get('/annonces/{annonce}', [AnnonceController::class, 'show']);
+
+// Adresses institutionnelles publiques des postes actuellement occupés
+Route::get('/contacts-institutionnels', [PublicContactController::class, 'index']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);

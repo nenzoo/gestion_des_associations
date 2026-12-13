@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import {
   getStudentProfile,
   updateStudentProfile,
@@ -8,6 +9,7 @@ import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
 import './StudentPages.css';
 
 function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
+  const { user: authUser } = useAuth();
   const initialProfile = getStudentProfile();
 
   const [profile, setProfile] = useState(initialProfile);
@@ -141,14 +143,16 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
                 </div>
               </div>
 
-              {/* Champ · E-mail universitaire (2:58724) */}
+              {/* Champ · E-mail personnel (connexion) (2:58724) */}
               <div className="student-field" data-node-id="2:58724">
                 <label
                   className="student-field__label"
                   htmlFor="student-email"
                   data-node-id="2:58725"
                 >
-                  E-mail universitaire
+                  {authUser?.institutionalEmail
+                    ? 'E-mail personnel (connexion)'
+                    : 'E-mail universitaire'}
                 </label>
                 <div className="student-input-wrapper" data-node-id="2:58726">
                   <input
@@ -164,6 +168,30 @@ function StudentProfilePage({ securityPath = '/etudiant/securite' }) {
                   Une modification nécessite de vérifier la nouvelle adresse.
                 </p>
               </div>
+
+              {authUser?.institutionalEmail && (
+                <div className="student-field">
+                  <label
+                    className="student-field__label"
+                    htmlFor="officer-institutional-email"
+                  >
+                    Adresse institutionnelle (fonction)
+                  </label>
+                  <div className="student-input-wrapper student-input-wrapper--readonly">
+                    <input
+                      id="officer-institutional-email"
+                      type="email"
+                      className="student-input"
+                      value={authUser.institutionalEmail}
+                      readOnly
+                    />
+                  </div>
+                  <p className="student-field__hint">
+                    Adresse officielle rattachée à votre fonction au bureau
+                    ELITE (non modifiable).
+                  </p>
+                </div>
+              )}
 
               {/* Champ · Numéro étudiant en lecture seule (2:58729) */}
               <div className="student-field" data-node-id="2:58729">

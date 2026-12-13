@@ -264,6 +264,12 @@ function ManagementDashboardPage() {
             >
               {overview.dateSubtitle}
             </p>
+            {user?.institutionalEmail && (
+              <p className="management-page-header__subtitle">
+                Adresse institutionnelle :{' '}
+                <strong>{user.institutionalEmail}</strong>
+              </p>
+            )}
           </div>
 
           <Link

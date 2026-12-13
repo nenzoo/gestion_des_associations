@@ -293,7 +293,10 @@ function AdminDashboardPage() {
           <div className="admin-topbar__actions">
             {user && (
               <span className="admin-topbar__identity">
-                {user.firstName} {user.lastName} · {user.email}
+                {user.firstName} {user.lastName}
+                {user.institutionalEmail
+                  ? ` · ${user.institutionalEmail} (connexion : ${user.email})`
+                  : ` · ${user.email}`}
               </span>
             )}
             <button
@@ -573,7 +576,15 @@ function AdminDashboardPage() {
                     </div>
                     <div className="admin-president-summary__item">
                       <span className="admin-president-summary__label">
-                        Adresse e-mail
+                        Adresse institutionnelle
+                      </span>
+                      <span className="admin-president-summary__value">
+                        {president.institutionalEmail || 'Non attribuée'}
+                      </span>
+                    </div>
+                    <div className="admin-president-summary__item">
+                      <span className="admin-president-summary__label">
+                        E-mail personnel (connexion)
                       </span>
                       <span className="admin-president-summary__value">
                         {president.email}
@@ -672,8 +683,14 @@ function AdminDashboardPage() {
                         {account.fullName}
                       </h3>
                       <p className="admin-access-row__meta">
-                        {account.roleLabel} · {account.email}
+                        {account.roleLabel} · Connexion : {account.email}
                       </p>
+                      {account.institutionalEmail && (
+                        <p className="admin-access-row__meta">
+                          Adresse institutionnelle :{' '}
+                          <strong>{account.institutionalEmail}</strong>
+                        </p>
+                      )}
                     </div>
 
                     <div className="admin-access-row__controls">

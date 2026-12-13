@@ -468,6 +468,12 @@ function ManagementLayout() {
             {roleLabel}
           </span>
 
+          {user?.institutionalEmail && (
+            <p className="management-layout__institutional-email">
+              {user.institutionalEmail}
+            </p>
+          )}
+
           <button
             type="button"
             className="management-layout__logout-btn"

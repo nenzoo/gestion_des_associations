@@ -442,3 +442,11 @@
     z-index: 20;
   }
 }
+
+.management-layout__institutional-email {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-base);
+  word-break: break-all;
+}

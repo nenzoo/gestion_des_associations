@@ -5,6 +5,7 @@ import {
   PUBLIC_EVENTS,
 } from '../data/publicMockData.js';
 import { getSynchronizedEventSeats } from './studentService.js';
+import { apiClient } from './apiClient.js';
 
 /**
  * Service public préparé pour le remplacement futur par des appels API Laravel
@@ -123,4 +124,35 @@ export function getHomeAnnouncements() {
 
 export function getPublicAnnouncements() {
   return getActiveAnnouncementsSource();
+}
+
+export async function fetchPublicInstitutionalContacts() {
+  try {
+    const response = await apiClient.get('/api/contacts-institutionnels');
+    const contacts = Array.isArray(response.data?.contacts)
+      ? response.data.contacts
+          .filter(
+            (item) =>
+              item &&
+              typeof item === 'object' &&
+              typeof item.email_institutionnel === 'string' &&
+              item.email_institutionnel.trim() !== ''
+          )
+          .map((item) => ({
+            role: String(item.role || ''),
+            roleLabel: String(item.role_label || item.role || ''),
+            email: String(item.email_institutionnel).trim(),
+          }))
+      : [];
+
+    return {
+      ok: true,
+      contacts,
+    };
+  } catch {
+    return {
+      ok: false,
+      contacts: [],
+    };
+  }
 }

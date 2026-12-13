@@ -324,6 +324,16 @@
   text-align: right;
 }
 
+.elite-institution-link {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.elite-institution-link:hover {
+  opacity: 0.72;
+}
+
 /* --- Repères associatifs --- */
 .home-stats {
   margin-top: var(--space-56);

@@ -38,6 +38,23 @@
   color: var(--color-text-secondary);
 }
 
+.footer__contacts {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-base);
+}
+
+.footer__contact-link {
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.footer__contact-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .footer__nav {
   display: flex;
   flex-wrap: wrap;

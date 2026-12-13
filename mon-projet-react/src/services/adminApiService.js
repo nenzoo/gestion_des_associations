@@ -11,6 +11,7 @@ function normalizeAdminAccount(apiAccount) {
     lastName: String(apiAccount.nom || ''),
     fullName: `${apiAccount.prenom || ''} ${apiAccount.nom || ''}`.trim(),
     email: String(apiAccount.email || ''),
+    institutionalEmail: apiAccount.email_institutionnel || null,
     telephone: String(apiAccount.telephone || ''),
     studentNumber: String(apiAccount.numero_etudiant || ''),
     roleCode: String(apiAccount.role || ''),

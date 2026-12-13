@@ -21,6 +21,7 @@ class UtilisateurResource extends JsonResource
             'nom' => $this->nom,
             'prenom' => $this->prenom,
             'email' => $this->email,
+            'email_institutionnel' => $this->institutionalEmail(),
             'telephone' => $this->telephone,
             'numero_etudiant' => $this->numero_etudiant,
             'role' => $this->role->value,

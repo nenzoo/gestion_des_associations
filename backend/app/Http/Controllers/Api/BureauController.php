@@ -8,6 +8,7 @@ use App\Http\Requests\Bureau\AssignBureauRoleRequest;
 use App\Http\Resources\UtilisateurResource;
 use App\Models\Utilisateur;
 use App\Services\BureauService;
+use App\Services\InstitutionalEmailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -16,6 +17,7 @@ class BureauController extends Controller
 {
     public function __construct(
         private readonly BureauService $bureauService,
+        private readonly InstitutionalEmailService $institutionalEmailService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -33,6 +35,10 @@ class BureauController extends Controller
             'tresorier' => $overview['tresorier'] !== null
                 ? (new UtilisateurResource($overview['tresorier']))->resolve($request)
                 : null,
+            'adresses_institutionnelles' => [
+                Role::SECRETAIRE->value => $this->institutionalEmailService->emailForRole(Role::SECRETAIRE),
+                Role::TRESORIER->value => $this->institutionalEmailService->emailForRole(Role::TRESORIER),
+            ],
             'candidats' => UtilisateurResource::collection($overview['candidats'])->resolve($request),
         ], 200);
     }

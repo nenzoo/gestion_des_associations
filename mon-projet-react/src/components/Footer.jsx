@@ -1,7 +1,23 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchPublicInstitutionalContacts } from '../services/publicService';
 import './Footer.css';
 
 function Footer() {
+  const [contacts, setContacts] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicInstitutionalContacts().then((result) => {
+      if (active && result.ok) {
+        setContacts(result.contacts);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <footer className="footer">
       <div className="footer__inner">
@@ -11,6 +27,21 @@ function Footer() {
             Association étudiante · Centre d’Excellence IT d’Agadir
           </p>
           <p className="footer__line">Université Ibn Zohr · Agadir, Maroc</p>
+          {contacts.length > 0 && (
+            <p className="footer__contacts">
+              {contacts.map((contact, idx) => (
+                <span key={contact.role}>
+                  {idx > 0 ? ' · ' : ''}
+                  <a
+                    href={`mailto:${contact.email}`}
+                    className="footer__contact-link"
+                  >
+                    {contact.email}
+                  </a>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
 
         <nav className="footer__nav" aria-label="Navigation pied de page">

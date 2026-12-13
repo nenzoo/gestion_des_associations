@@ -162,6 +162,7 @@ function ManagementMembersPage() {
     error: '',
     secretaire: null,
     tresorier: null,
+    institutionalEmails: {},
     candidats: [],
   });
   const [bureauModalRole, setBureauModalRole] = useState(null); // 'SECRETAIRE' | 'TRESORIER' | null
@@ -200,6 +201,7 @@ function ManagementMembersPage() {
         error: '',
         secretaire: res.secretaire,
         tresorier: res.tresorier,
+        institutionalEmails: res.institutionalEmails || {},
         candidats: res.candidats,
       });
     });
@@ -509,8 +511,14 @@ function ManagementMembersPage() {
                         <p className="management-bureau-card__name">
                           {slot.holder.firstName} {slot.holder.lastName}
                         </p>
+                        {slot.holder.institutionalEmail && (
+                          <p className="management-bureau-card__email">
+                            Institutionnel :{' '}
+                            <strong>{slot.holder.institutionalEmail}</strong>
+                          </p>
+                        )}
                         <p className="management-bureau-card__email">
-                          {slot.holder.email}
+                          Connexion : {slot.holder.email}
                         </p>
                         <span
                           className={
@@ -525,7 +533,15 @@ function ManagementMembersPage() {
                         </span>
                       </>
                     ) : (
-                      <p className="management-table__muted">Poste vacant</p>
+                      <>
+                        <p className="management-table__muted">Poste vacant</p>
+                        {bureauState.institutionalEmails?.[slot.roleCode] && (
+                          <p className="management-bureau-card__email">
+                            Adresse du poste :{' '}
+                            {bureauState.institutionalEmails[slot.roleCode]}
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -637,6 +653,11 @@ function ManagementMembersPage() {
                     >
                       {member.email}
                     </p>
+                    {member.institutionalEmail && (
+                      <p className="management-table__secondary-text">
+                        Fonction : <strong>{member.institutionalEmail}</strong>
+                      </p>
+                    )}
                   </div>
                 </div>
 
