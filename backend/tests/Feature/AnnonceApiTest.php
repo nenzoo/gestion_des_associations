@@ -127,7 +127,9 @@ class AnnonceApiTest extends TestCase
         // Création par PRESIDENT avec tentative d'usurpation de date_publication et utilisateur_id
         Sanctum::actingAs($president);
         $createResponse = $this->postJson('/api/annonces', [
+            'type_publication' => 'ANNONCE_COURTE',
             'titre' => 'Ouverture des inscriptions printemps',
+            'resume' => 'Les ateliers de printemps ouvrent cette semaine sur le campus.',
             'categorie' => 'Événements',
             'contenu' => 'Les inscriptions aux ateliers de printemps ouvrent cette semaine.',
             'utilisateur_id' => $autre->id,
@@ -135,7 +137,9 @@ class AnnonceApiTest extends TestCase
         ]);
 
         $createResponse->assertCreated()
+            ->assertJsonPath('annonce.type_publication', 'ANNONCE_COURTE')
             ->assertJsonPath('annonce.titre', 'Ouverture des inscriptions printemps')
+            ->assertJsonPath('annonce.resume', 'Les ateliers de printemps ouvrent cette semaine sur le campus.')
             ->assertJsonPath('annonce.categorie', 'Événements')
             ->assertJsonPath('annonce.utilisateur_id', $president->id);
 
@@ -148,7 +152,9 @@ class AnnonceApiTest extends TestCase
         $this->travel(2)->hours();
 
         $updateResponse = $this->putJson("/api/annonces/{$annonceId}", [
+            'type_publication' => 'ANNONCE_COURTE',
             'titre' => 'Inscriptions printemps prolongées',
+            'resume' => 'Prolongation des inscriptions jusqu’à vendredi soir.',
             'categorie' => 'Vie associative',
             'contenu' => 'Les inscriptions sont finalement prolongées jusqu’à vendredi soir.',
             'utilisateur_id' => $secretaire->id,
@@ -194,7 +200,9 @@ class AnnonceApiTest extends TestCase
         ]);
 
         $payload = [
+            'type_publication' => 'ANNONCE_COURTE',
             'titre' => 'Tentative non autorisée',
+            'resume' => 'Résumé de tentative non autorisée.',
             'categorie' => 'Campus',
             'contenu' => 'Contenu suffisamment long pour passer la validation si autorisé.',
         ];
@@ -232,15 +240,16 @@ class AnnonceApiTest extends TestCase
 
         $this->postJson('/api/annonces', [
             'titre' => 'Ab',
+            'resume' => '',
             'categorie' => 'Catégorie Inventée',
-            'contenu' => 'Court',
+            'contenu' => '',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['titre', 'categorie', 'contenu']);
+            ->assertJsonValidationErrors(['titre', 'resume', 'categorie', 'contenu']);
 
         $this->postJson('/api/annonces', [
             'titre' => 'Titre valide',
             'contenu' => 'Contenu suffisamment long pour une annonce associative.',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['categorie']);
+            ->assertJsonValidationErrors(['categorie', 'resume']);
     }
 }

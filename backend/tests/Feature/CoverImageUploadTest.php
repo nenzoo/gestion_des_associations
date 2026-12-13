@@ -73,7 +73,9 @@ class CoverImageUploadTest extends TestCase
     private function validAnnoncePayload(array $overrides = []): array
     {
         return array_merge([
+            'type_publication' => 'ANNONCE_COURTE',
             'titre' => 'Ouverture des inscriptions au gala',
+            'resume' => 'Inscriptions ouvertes dès aujourd’hui pour le gala annuel.',
             'categorie' => 'Vie associative',
             'contenu' => 'Les inscriptions au gala annuel sont désormais ouvertes à tous les membres.',
         ], $overrides);

@@ -10,6 +10,7 @@ use App\Models\Annonce;
 use App\Services\AnnonceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 
 class AnnonceController extends Controller
@@ -33,6 +34,7 @@ class AnnonceController extends Controller
             search: $request->query('search'),
             categorie: $request->query('categorie'),
             limit: $limit,
+            typePublication: $request->query('type_publication'),
         );
 
         return response()->json([
@@ -45,7 +47,7 @@ class AnnonceController extends Controller
 
     public function show(Request $request, Annonce $annonce): JsonResponse
     {
-        $annonce->load('utilisateur');
+        $annonce->load(['utilisateur', 'images']);
 
         return response()->json([
             'annonce' => (new AnnonceResource($annonce))->resolve($request),
@@ -56,14 +58,17 @@ class AnnonceController extends Controller
     {
         Gate::authorize('create', Annonce::class);
 
+        $additionalFiles = $this->extractUploadedFiles($request, 'images_supplementaires');
+
         $annonce = $this->annonceService->create(
             author: $request->user(),
             data: $request->validated(),
             image: $request->file('image'),
+            additionalImages: $additionalFiles,
         );
 
         return response()->json([
-            'message' => "L’annonce « {$annonce->titre} » est maintenant publiée.",
+            'message' => "La publication « {$annonce->titre} » est maintenant publiée.",
             'annonce' => (new AnnonceResource($annonce))->resolve($request),
         ], 201);
     }
@@ -73,12 +78,19 @@ class AnnonceController extends Controller
         Gate::authorize('update', $annonce);
 
         $validated = $request->validated();
+        $additionalFiles = $this->extractUploadedFiles($request, 'images_supplementaires');
+        $removeImageIds = array_values(array_map(
+            static fn (mixed $id): int => (int) $id,
+            (array) ($validated['supprimer_images_ids'] ?? [])
+        ));
 
         $updated = $this->annonceService->update(
             annonce: $annonce,
             data: $validated,
             image: $request->file('image'),
             removeImage: (bool) ($validated['supprimer_image'] ?? false),
+            additionalImages: $additionalFiles,
+            removeImageIds: $removeImageIds,
         );
 
         return response()->json([
@@ -97,8 +109,28 @@ class AnnonceController extends Controller
         $this->annonceService->delete($annonce);
 
         return response()->json([
-            'message' => "L’annonce « {$titre} » a été supprimée.",
+            'message' => "La publication « {$titre} » a été supprimée.",
             'deleted_id' => $deletedId,
         ], 200);
+    }
+
+    /**
+     * @return list<UploadedFile>
+     */
+    private function extractUploadedFiles(Request $request, string $key): array
+    {
+        $raw = $request->file($key);
+        if ($raw instanceof UploadedFile) {
+            return [$raw];
+        }
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $raw,
+            static fn (mixed $file): bool => $file instanceof UploadedFile
+        ));
     }
 }
