@@ -14,6 +14,7 @@ class BureauService
 {
     public function __construct(
         private readonly BoardRoleLockService $lockService,
+        private readonly InstitutionalEmailService $institutionalEmailService,
     ) {}
 
     /**
@@ -61,6 +62,7 @@ class BureauService
                 $subQuery->whereRaw('LOWER(nom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(prenom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(email_personnel, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(numero_etudiant, \'\')) LIKE ?', [$like]);
             });
         }
@@ -144,12 +146,25 @@ class BureauService
                     ->orderByDesc('id')
                     ->get();
 
+                $officeEmail = $this->institutionalEmailService->emailForRole($targetRole);
+
                 /** @var ?Utilisateur $primaryPrevious */
                 $primaryPrevious = $currentHolders->first();
 
+                // 1. Libérer l'adresse institutionnelle en restaurant l'adresse personnelle de l'ancien titulaire
                 foreach ($currentHolders as $previousHolder) {
+                    $restoredEmail = $previousHolder->email_personnel !== null && trim($previousHolder->email_personnel) !== ''
+                        ? mb_strtolower(trim($previousHolder->email_personnel))
+                        : mb_strtolower(trim($previousHolder->email));
+
+                    if ($restoredEmail === '' || $restoredEmail === $officeEmail) {
+                        $restoredEmail = "ancien-bureau-{$previousHolder->id}@archive.uiz.local";
+                    }
+
                     $previousHolder->forceFill([
                         'role' => Role::ETUDIANT,
+                        'email' => $restoredEmail,
+                        'email_personnel' => null,
                         'statut_adhesion' => StatutAdhesion::ACTIVE,
                         'compte_actif' => true,
                         'date_fin_mandat' => null,
@@ -157,10 +172,20 @@ class BureauService
                     ])->save();
 
                     $this->lockService->invalidateUserSessions($previousHolder);
+
+                    if ($officeEmail !== null && Schema::hasTable('password_reset_tokens')) {
+                        DB::table('password_reset_tokens')
+                            ->where('email', $officeEmail)
+                            ->delete();
+                    }
                 }
 
+                // 2. Promouvoir le candidat existant : conserve son adresse personnelle et reçoit l'adresse du poste en login
+                $candidatePersonalEmail = $lockedCandidate->personalEmail();
                 $lockedCandidate->forceFill([
                     'role' => $targetRole,
+                    'email_personnel' => $candidatePersonalEmail,
+                    'email' => $officeEmail ?? $candidatePersonalEmail,
                     'statut_adhesion' => StatutAdhesion::ACTIVE,
                     'compte_actif' => true,
                     'date_fin_mandat' => null,

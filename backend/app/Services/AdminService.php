@@ -17,6 +17,7 @@ class AdminService
 {
     public function __construct(
         private readonly BoardRoleLockService $lockService,
+        private readonly InstitutionalEmailService $institutionalEmailService,
     ) {}
 
     /**
@@ -81,17 +82,43 @@ class AdminService
                     );
                 }
 
-                $email = mb_strtolower(trim((string) $data['email']));
+                $personalEmail = mb_strtolower(trim((string) $data['email']));
+                $institutionalEmail = $this->institutionalEmailService->emailForRole(Role::PRESIDENT);
                 $numeroEtudiant = isset($data['numero_etudiant']) && trim((string) $data['numero_etudiant']) !== ''
                     ? trim((string) $data['numero_etudiant'])
                     : null;
 
-                if (Utilisateur::query()->where('email', $email)->exists()) {
+                if ($this->institutionalEmailService->isReservedInstitutionalEmail($personalEmail)) {
+                    throw new BusinessRuleException(
+                        message: 'Renseignez l’adresse e-mail personnelle de la Présidente ; l’adresse institutionnelle president@uiz.ma lui est attribuée automatiquement pour la connexion.',
+                        errorCode: 'RESERVED_INSTITUTIONAL_EMAIL',
+                        statusCode: 422,
+                        field: 'email',
+                    );
+                }
+
+                if (
+                    Utilisateur::query()
+                        ->where('email', $personalEmail)
+                        ->orWhere('email_personnel', $personalEmail)
+                        ->exists()
+                ) {
                     throw new BusinessRuleException(
                         message: 'Cette adresse e-mail est déjà associée à un compte existant.',
                         errorCode: 'EMAIL_ALREADY_EXISTS',
                         statusCode: 409,
                         field: 'email',
+                    );
+                }
+
+                if (
+                    $institutionalEmail !== null
+                    && Utilisateur::query()->where('email', $institutionalEmail)->exists()
+                ) {
+                    throw new BusinessRuleException(
+                        message: 'L’adresse institutionnelle de la présidence est déjà attribuée à un autre compte.',
+                        errorCode: 'PRESIDENT_ALREADY_EXISTS',
+                        statusCode: 409,
                     );
                 }
 
@@ -107,7 +134,8 @@ class AdminService
                 $president = Utilisateur::query()->create([
                     'nom' => trim((string) $data['nom']),
                     'prenom' => trim((string) $data['prenom']),
-                    'email' => $email,
+                    'email' => $institutionalEmail ?? $personalEmail,
+                    'email_personnel' => $personalEmail,
                     'mot_de_passe' => Str::password(32),
                     'telephone' => isset($data['telephone']) && trim((string) $data['telephone']) !== ''
                         ? trim((string) $data['telephone'])
@@ -168,6 +196,7 @@ class AdminService
                 $subQuery->whereRaw('LOWER(nom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(prenom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(email_personnel, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(numero_etudiant, \'\')) LIKE ?', [$like]);
             });
         }
@@ -234,21 +263,41 @@ class AdminService
                 }
 
                 $endedAt = now();
+                $presidentEmail = $this->institutionalEmailService->emailForRole(Role::PRESIDENT);
                 /** @var Utilisateur $primaryFormer */
                 $primaryFormer = $currentPresidents->first();
 
+                // 1. Restaurer l'adresse personnelle de l'ancien président AVANT d'attribuer president@uiz.ma au nouveau
                 foreach ($currentPresidents as $formerPresident) {
+                    $restoredEmail = $this->resolveRestoredPersonalEmail(
+                        $formerPresident,
+                        $presidentEmail,
+                        'ancien-president'
+                    );
+
                     $formerPresident->forceFill([
+                        'email' => $restoredEmail,
+                        'email_personnel' => $restoredEmail,
                         'compte_actif' => false,
                         'date_fin_mandat' => $endedAt,
                         'remember_token' => null,
                     ])->save();
 
                     $this->lockService->invalidateUserSessions($formerPresident);
+
+                    if ($presidentEmail !== null && Schema::hasTable('password_reset_tokens')) {
+                        DB::table('password_reset_tokens')
+                            ->whereIn('email', [$presidentEmail, $restoredEmail])
+                            ->delete();
+                    }
                 }
 
+                // 2. Promouvoir le candidat existant : conserve son adresse personnelle et reçoit president@uiz.ma en login
+                $candidatePersonalEmail = $lockedCandidate->personalEmail();
                 $lockedCandidate->forceFill([
                     'role' => Role::PRESIDENT,
+                    'email_personnel' => $candidatePersonalEmail,
+                    'email' => $presidentEmail ?? $candidatePersonalEmail,
                     'statut_adhesion' => StatutAdhesion::ACTIVE,
                     'compte_actif' => true,
                     'date_fin_mandat' => null,
@@ -436,5 +485,21 @@ class AdminService
     public function hasPendingActivationToken(string $email): bool
     {
         return $this->lockService->hasPendingActivationToken($email);
+    }
+
+    private function resolveRestoredPersonalEmail(
+        Utilisateur $user,
+        ?string $institutionalEmail,
+        string $archivePrefix,
+    ): string {
+        $candidate = $user->email_personnel !== null && trim($user->email_personnel) !== ''
+            ? mb_strtolower(trim($user->email_personnel))
+            : mb_strtolower(trim($user->email));
+
+        if ($candidate !== '' && $candidate !== $institutionalEmail) {
+            return $candidate;
+        }
+
+        return "{$archivePrefix}-{$user->id}@archive.uiz.local";
     }
 }

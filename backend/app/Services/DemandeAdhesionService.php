@@ -16,6 +16,10 @@ use Illuminate\Support\Str;
 
 class DemandeAdhesionService
 {
+    public function __construct(
+        private readonly InstitutionalEmailService $institutionalEmailService,
+    ) {}
+
     /**
      * @param  array{nom: string, prenom: string, email: string, numero_etudiant: string}  $data
      */
@@ -26,8 +30,18 @@ class DemandeAdhesionService
         $email = mb_strtolower(trim($data['email']));
         $numeroEtudiant = trim($data['numero_etudiant']);
 
+        if ($this->institutionalEmailService->isReservedInstitutionalEmail($email)) {
+            throw new BusinessRuleException(
+                message: 'Les adresses institutionnelles @uiz.ma sont réservées aux responsables du bureau. Utilise ton adresse e-mail personnelle.',
+                errorCode: 'RESERVED_INSTITUTIONAL_EMAIL',
+                statusCode: 422,
+                field: 'email',
+            );
+        }
+
         $existingUser = Utilisateur::query()
             ->where('email', $email)
+            ->orWhere('email_personnel', $email)
             ->orWhere('numero_etudiant', $numeroEtudiant)
             ->first();
 
@@ -158,6 +172,7 @@ class DemandeAdhesionService
             $existingUser = Utilisateur::query()
                 ->where('demande_adhesion_id', $lockedDemande->id)
                 ->orWhere('email', $lockedDemande->email)
+                ->orWhere('email_personnel', $lockedDemande->email)
                 ->orWhere('numero_etudiant', $lockedDemande->numero_etudiant)
                 ->first();
 

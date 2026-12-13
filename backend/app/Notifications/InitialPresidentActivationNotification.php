@@ -37,9 +37,10 @@ class InitialPresidentActivationNotification extends Notification
         );
 
         return (new MailMessage)
-            ->subject('Activez votre compte Présidente ClubManager')
+            ->subject('Activez votre compte Présidente ELITE')
             ->greeting($prenom !== '' ? "Bonjour {$prenom}," : 'Bonjour,')
-            ->line('Votre compte initial de Présidente de l’association a été créé par l’administration ClubManager.')
+            ->line('Votre compte initial de Présidente de l’association ELITE a été créé par l’administration.')
+            ->line("Votre identifiant de connexion officiel pour la fonction est : {$email}.")
             ->line('Cliquez sur le lien ci-dessous pour définir votre mot de passe personnel et activer votre accès à l’espace Présidence.')
             ->action('Activer mon compte Présidente', $activationUrl)
             ->line("Ce lien d’activation est valable pendant {$expireMinutes} minutes et ne peut être utilisé qu’une seule fois.")

@@ -86,6 +86,7 @@ class AuthService
 
         $utilisateur = Utilisateur::query()
             ->where('email', $normalizedEmail)
+            ->orWhere('email_personnel', $normalizedEmail)
             ->first();
 
         if ($utilisateur !== null && ! $utilisateur->isAdmin() && ! $utilisateur->isAccountActive()) {
@@ -106,9 +107,13 @@ class AuthService
             );
         }
 
+        $brokerEmail = $utilisateur !== null
+            ? $utilisateur->getEmailForPasswordReset()
+            : $normalizedEmail;
+
         $status = Password::broker()->reset(
             [
-                'email' => $normalizedEmail,
+                'email' => $brokerEmail,
                 'token' => $token,
                 'password' => $password,
                 'password_confirmation' => $password,

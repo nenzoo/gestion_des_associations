@@ -28,6 +28,27 @@ class InstitutionalEmailService
     }
 
     /**
+     * Retourne la liste des adresses institutionnelles réservées aux fonctions officielles.
+     *
+     * @return list<string>
+     */
+    public function reservedInstitutionalEmails(): array
+    {
+        /** @var array<string, string> $mapping */
+        $mapping = (array) config('elite.institutional_emails', []);
+
+        return array_values(array_unique(array_map(
+            fn (string $addr): string => mb_strtolower(trim($addr)),
+            array_filter($mapping, fn (mixed $addr): bool => is_string($addr) && trim($addr) !== '')
+        )));
+    }
+
+    public function isReservedInstitutionalEmail(string $email): bool
+    {
+        return in_array(mb_strtolower(trim($email)), $this->reservedInstitutionalEmails(), true);
+    }
+
+    /**
      * Résout dynamiquement l'adresse institutionnelle d'un utilisateur :
      * - ETUDIANT : jamais d'adresse institutionnelle (null).
      * - ADMINISTRATEUR : admin@uiz.ma.

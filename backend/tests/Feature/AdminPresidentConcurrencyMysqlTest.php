@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\Utilisateur;
+use App\Services\InstitutionalEmailService;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -91,10 +92,20 @@ PHP;
                 'Résultats concurrents inattendus : '.json_encode($outputs).' | stderr: '.$p1->getErrorOutput().' / '.$p2->getErrorOutput()
             );
 
-            $this->assertSame(1, Utilisateur::query()->where('role', Role::PRESIDENT)->count());
+            $presidentEmail = app(InstitutionalEmailService::class)->emailForRole(Role::PRESIDENT);
+            $presidents = Utilisateur::query()->where('role', Role::PRESIDENT)->get();
+            $this->assertCount(1, $presidents);
+            $this->assertSame($presidentEmail, $presidents->first()->email);
+            $this->assertContains($presidents->first()->email_personnel, [$email1, $email2]);
         } finally {
-            DB::table('password_reset_tokens')->whereIn('email', [$email1, $email2])->delete();
-            Utilisateur::query()->whereIn('email', [$email1, $email2])->delete();
+            $presidentEmail = app(InstitutionalEmailService::class)->emailForRole(Role::PRESIDENT);
+            DB::table('password_reset_tokens')
+                ->whereIn('email', [$email1, $email2, $presidentEmail])
+                ->delete();
+            Utilisateur::query()
+                ->whereIn('email', [$email1, $email2])
+                ->orWhereIn('email_personnel', [$email1, $email2])
+                ->delete();
         }
     }
 }

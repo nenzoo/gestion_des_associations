@@ -131,6 +131,9 @@ class AdminApiTest extends TestCase
         $createResponse->assertCreated()
             ->assertJsonPath('initialized', true)
             ->assertJsonPath('en_attente_activation', true)
+            ->assertJsonPath('president.email', 'president@uiz.ma')
+            ->assertJsonPath('president.email_personnel', 'emma.martin@univ-lyon2.fr')
+            ->assertJsonPath('president.email_institutionnel', 'president@uiz.ma')
             ->assertJsonPath('president.role', 'PRESIDENT')
             ->assertJsonPath('president.statut_adhesion', 'ACTIVE')
             ->assertJsonPath('president.compte_actif', true)
@@ -140,9 +143,11 @@ class AdminApiTest extends TestCase
             ->assertJsonMissingPath('president.mot_de_passe')
             ->assertJsonMissingPath('president.remember_token');
 
-        $president = Utilisateur::where('email', 'emma.martin@univ-lyon2.fr')->firstOrFail();
+        $president = Utilisateur::where('email', 'president@uiz.ma')->firstOrFail();
+        $this->assertSame('emma.martin@univ-lyon2.fr', $president->email_personnel);
+        $this->assertSame('emma.martin@univ-lyon2.fr', $president->routeNotificationForMail());
 
-        // Notification dédiée envoyée avec lien /activer-compte et sans mention de demande d'adhésion
+        // Notification dédiée envoyée vers la boîte personnelle avec lien /activer-compte et sans mention de demande d'adhésion
         $plainToken = null;
         Notification::assertSentTo(
             $president,
@@ -152,6 +157,7 @@ class AdminApiTest extends TestCase
                 $renderedLines = implode(' ', $mail->introLines);
 
                 $this->assertStringContainsString('administration', mb_strtolower($renderedLines));
+                $this->assertStringContainsString('president@uiz.ma', mb_strtolower($renderedLines));
                 $this->assertStringNotContainsString('demande d’adhésion', mb_strtolower($renderedLines));
                 $this->assertStringContainsString('/activer-compte?', (string) $mail->actionUrl);
 
@@ -166,9 +172,9 @@ class AdminApiTest extends TestCase
         $this->assertNotNull($plainToken);
         $this->assertStringNotContainsString($plainToken, (string) $createResponse->getContent());
 
-        // Token stocké sous forme hachée dans password_reset_tokens
+        // Token stocké sous forme hachée dans password_reset_tokens (indexé par l'email de connexion president@uiz.ma)
         $tokenRow = DB::table('password_reset_tokens')
-            ->where('email', 'emma.martin@univ-lyon2.fr')
+            ->where('email', 'president@uiz.ma')
             ->first();
         $this->assertNotNull($tokenRow);
         $this->assertNotSame($plainToken, $tokenRow->token);
@@ -186,7 +192,7 @@ class AdminApiTest extends TestCase
 
         // Activation effective du compte via /api/activation-mot-de-passe
         $this->postJson('/api/activation-mot-de-passe', [
-            'email' => 'emma.martin@univ-lyon2.fr',
+            'email' => 'president@uiz.ma',
             'token' => $plainToken,
             'password' => 'PresidentLyon2026!',
             'password_confirmation' => 'PresidentLyon2026!',
@@ -199,21 +205,32 @@ class AdminApiTest extends TestCase
             ->assertJsonPath('initialized', true)
             ->assertJsonPath('en_attente_activation', false);
 
-        // Login de la Présidente après activation
+        // Login refusé avec l'adresse personnelle pendant le mandat
         $this->app['auth']->forgetGuards();
         $this->withHeaders($this->spaHeaders())
             ->postJson('/api/login', [
                 'email' => 'emma.martin@univ-lyon2.fr',
                 'password' => 'PresidentLyon2026!',
             ])
+            ->assertUnauthorized();
+
+        // Login de la Présidente après activation avec son identifiant institutionnel president@uiz.ma
+        $this->withHeaders($this->spaHeaders())
+            ->postJson('/api/login', [
+                'email' => 'president@uiz.ma',
+                'password' => 'PresidentLyon2026!',
+            ])
             ->assertOk()
             ->assertJsonPath('user.role', 'PRESIDENT')
+            ->assertJsonPath('user.email', 'president@uiz.ma')
+            ->assertJsonPath('user.email_personnel', 'emma.martin@univ-lyon2.fr')
             ->assertJsonPath('user.compte_actif', true);
 
         $this->withHeaders($this->spaHeaders())
             ->getJson('/api/me')
             ->assertOk()
-            ->assertJsonPath('user.email', 'emma.martin@univ-lyon2.fr');
+            ->assertJsonPath('user.email', 'president@uiz.ma')
+            ->assertJsonPath('user.email_personnel', 'emma.martin@univ-lyon2.fr');
     }
 
     public function test_admin_cannot_create_etudiant_or_another_administrateur(): void

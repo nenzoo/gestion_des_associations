@@ -239,14 +239,24 @@ class AdminPresidentChangeTest extends TestCase
             ->assertForbidden()
             ->assertJsonPath('code', 'ACCOUNT_DISABLED');
 
-        // Connexion réussie du nouveau président et distinction dans l'annuaire /api/membres
+        // Connexion refusée avec l'ancienne adresse personnelle de la nouvelle présidente
         $this->withHeaders($this->spaHeaders())
             ->postJson('/api/login', [
-                'email' => $student->email,
+                'email' => 'manon@univ-lyon2.fr',
+                'password' => 'AgoraLyon2026',
+            ])
+            ->assertUnauthorized();
+
+        // Connexion réussie du nouveau président avec president@uiz.ma et distinction dans l'annuaire /api/membres
+        $this->withHeaders($this->spaHeaders())
+            ->postJson('/api/login', [
+                'email' => 'president@uiz.ma',
                 'password' => 'AgoraLyon2026',
             ])
             ->assertOk()
-            ->assertJsonPath('user.role', 'PRESIDENT');
+            ->assertJsonPath('user.role', 'PRESIDENT')
+            ->assertJsonPath('user.email', 'president@uiz.ma')
+            ->assertJsonPath('user.email_personnel', 'manon@univ-lyon2.fr');
 
         $membersResponse = $this->withHeaders($this->spaHeaders())->getJson('/api/membres');
         $membersResponse->assertOk()

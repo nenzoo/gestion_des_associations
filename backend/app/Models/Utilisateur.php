@@ -32,6 +32,7 @@ class Utilisateur extends Authenticatable
         'nom',
         'prenom',
         'email',
+        'email_personnel',
         'mot_de_passe',
         'telephone',
         'numero_etudiant',
@@ -134,6 +135,24 @@ class Utilisateur extends Authenticatable
             Role::SECRETAIRE => 'Secrétaire',
             Role::TRESORIER => 'Trésorier',
         };
+    }
+
+    public function personalEmail(): string
+    {
+        if ($this->email_personnel !== null && trim($this->email_personnel) !== '') {
+            return $this->email_personnel;
+        }
+
+        return $this->email;
+    }
+
+    /**
+     * Route les notifications e-mail vers l'adresse personnelle afin de ne jamais
+     * dépendre d'une boîte institutionnelle potentiellement non configurée en réception.
+     */
+    public function routeNotificationForMail(): string
+    {
+        return $this->personalEmail();
     }
 
     public function institutionalEmail(): ?string

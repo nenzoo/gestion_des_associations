@@ -59,6 +59,7 @@ class MembreService
                 $subQuery->whereRaw('LOWER(nom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(prenom) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(email_personnel, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(numero_etudiant, \'\')) LIKE ?', [$like]);
             });
         }
