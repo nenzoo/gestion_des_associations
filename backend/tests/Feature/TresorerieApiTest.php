@@ -7,6 +7,7 @@ use App\Enums\StatutAdhesion;
 use App\Enums\TypeOperation;
 use App\Models\OperationFinanciere;
 use App\Models\Utilisateur;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -32,8 +33,16 @@ class TresorerieApiTest extends TestCase
         ]);
     }
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     public function test_treasurer_crud_updates_kpis_exactly_and_keeps_author_immutable(): void
     {
+        Carbon::setTestNow(Carbon::create(2026, 10, 5, 10, 0, 0, 'Africa/Casablanca'));
+
         $tresorier = $this->createUser(Role::TRESORIER, 'adam@univ-lyon2.fr', '22520101');
         $autre = $this->createUser(Role::PRESIDENT, 'emma@univ-lyon2.fr', '22520102');
 
@@ -66,7 +75,7 @@ class TresorerieApiTest extends TestCase
             'description' => 'Vente café 2',
             'categorie' => 'Billetterie',
             'montant' => '0,20',
-            'date_operation' => '2026-10-12',
+            'date_operation' => '2026-10-05',
         ]);
 
         $r2->assertCreated()
@@ -81,7 +90,7 @@ class TresorerieApiTest extends TestCase
             'description' => 'Gobelets recyclables',
             'categorie' => 'Fonctionnement',
             'montant' => '0.15',
-            'date_operation' => '2026-11-02',
+            'date_operation' => '2026-10-05',
             'justificatif' => 'facture-gobelets.pdf',
         ]);
 
@@ -130,6 +139,7 @@ class TresorerieApiTest extends TestCase
         $tresorier = $this->createUser(Role::TRESORIER, 'adam-neg@univ-lyon2.fr', '22520105');
         Sanctum::actingAs($tresorier);
 
+        Carbon::setTestNow(Carbon::create(2026, 9, 15, 11, 0, 0, 'Africa/Casablanca'));
         $this->postJson('/api/operations-financieres', [
             'type_operation' => 'RECETTE',
             'description' => 'Subvention rentrée',
@@ -138,6 +148,7 @@ class TresorerieApiTest extends TestCase
             'date_operation' => '2026-09-15',
         ])->assertCreated();
 
+        Carbon::setTestNow(Carbon::create(2026, 10, 20, 14, 0, 0, 'Africa/Casablanca'));
         $this->postJson('/api/operations-financieres', [
             'type_operation' => 'DEPENSE',
             'description' => 'Sonorisation gala',
@@ -252,6 +263,8 @@ class TresorerieApiTest extends TestCase
 
     public function test_validation_rejects_invalid_amounts_sql_overflow_and_invalid_receipts(): void
     {
+        Carbon::setTestNow(Carbon::create(2026, 10, 15, 12, 0, 0, 'Africa/Casablanca'));
+
         $tresorier = $this->createUser(Role::TRESORIER, 'adam-val@univ-lyon2.fr', '22520120');
         Sanctum::actingAs($tresorier);
 

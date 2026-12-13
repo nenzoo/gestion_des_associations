@@ -20,6 +20,8 @@ class OperationFinanciereResource extends JsonResource
     {
         $cents = TresorerieService::extractOperationCents($this->resource);
         $montantString = TresorerieService::centsToDecimalString($cents);
+        $recordingDate = TresorerieService::recordingDateOf($this->resource);
+        $isLocked = TresorerieService::isOperationLocked($this->resource);
 
         $auteur = $this->whenLoaded('utilisateur', function () {
             if ($this->utilisateur === null) {
@@ -35,6 +37,22 @@ class OperationFinanciereResource extends JsonResource
             ];
         });
 
+        $origine = $this->whenLoaded('operationOrigine', function () {
+            if ($this->operationOrigine === null) {
+                return null;
+            }
+
+            $originCents = TresorerieService::extractOperationCents($this->operationOrigine);
+
+            return [
+                'id' => $this->operationOrigine->id,
+                'type_operation' => $this->operationOrigine->type_operation->value,
+                'description' => $this->operationOrigine->description,
+                'montant' => TresorerieService::centsToDecimalString($originCents),
+                'date_operation' => $this->operationOrigine->date_operation?->format('Y-m-d'),
+            ];
+        });
+
         return [
             'id' => $this->id,
             'type_operation' => $this->type_operation->value,
@@ -44,6 +62,14 @@ class OperationFinanciereResource extends JsonResource
             'montant' => $montantString,
             'montant_centimes' => $cents,
             'date_operation' => $this->date_operation?->format('Y-m-d'),
+            'date_enregistrement' => $recordingDate,
+            'est_verrouillee' => $isLocked,
+            'est_modifiable' => ! $isLocked,
+            'est_regularisation' => (bool) $this->est_regularisation,
+            'operation_origine_id' => $this->operation_origine_id,
+            'motif_regularisation' => $this->motif_regularisation ?? '',
+            'operation_origine' => $origine,
+            'regularisations_count' => (int) ($this->regularisations_count ?? 0),
             'note' => $this->note ?? '',
             'justificatif' => $this->justificatif ?? '',
             'utilisateur_id' => $this->utilisateur_id,

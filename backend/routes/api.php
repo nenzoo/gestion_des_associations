@@ -81,6 +81,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
         // Trésorerie — Lecture autorisée au Trésorier et à la Présidence uniquement
         Route::middleware('role:TRESORIER,PRESIDENT')->group(function (): void {
             Route::get('/operations-financieres', [OperationFinanciereController::class, 'index']);
+            Route::get('/operations-financieres/audit', [OperationFinanciereController::class, 'auditIndex']);
             Route::get('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'show']);
         });
 
@@ -89,6 +90,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('/operations-financieres', [OperationFinanciereController::class, 'store']);
             Route::put('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'update']);
             Route::delete('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'destroy']);
+            Route::post('/operations-financieres/{operationFinanciere}/regulariser', [OperationFinanciereController::class, 'regularize']);
         });
 
         // Gestion du bureau — Nomination / remplacement Secrétaire et Trésorier (PRESIDENT uniquement)

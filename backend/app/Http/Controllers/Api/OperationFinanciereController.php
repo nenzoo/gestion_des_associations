@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tresorerie\RegularizeOperationFinanciereRequest;
 use App\Http\Requests\Tresorerie\StoreOperationFinanciereRequest;
 use App\Http\Requests\Tresorerie\UpdateOperationFinanciereRequest;
+use App\Http\Resources\OperationFinanciereAuditResource;
 use App\Http\Resources\OperationFinanciereResource;
 use App\Models\OperationFinanciere;
 use App\Services\TresorerieService;
@@ -35,6 +37,8 @@ class OperationFinanciereController extends Controller
             'periodes' => $overview['periodes'],
             'categories' => OperationFinanciere::ALLOWED_CATEGORIES,
             'filtered_count' => $overview['filtered_count'],
+            'date_comptable_courante' => $overview['date_comptable_courante'],
+            'fuseau_horaire' => $overview['fuseau_horaire'],
         ], 200);
     }
 
@@ -42,7 +46,7 @@ class OperationFinanciereController extends Controller
     {
         Gate::authorize('view', $operationFinanciere);
 
-        $operationFinanciere->load('utilisateur');
+        $operationFinanciere->load(['utilisateur', 'operationOrigine'])->loadCount('regularisations');
 
         return response()->json([
             'operation' => (new OperationFinanciereResource($operationFinanciere))->resolve($request),
@@ -74,6 +78,7 @@ class OperationFinanciereController extends Controller
         Gate::authorize('update', $operationFinanciere);
 
         $updated = $this->tresorerieService->update(
+            actor: $request->user(),
             operation: $operationFinanciere,
             data: $request->validated(),
         );
@@ -96,7 +101,10 @@ class OperationFinanciereController extends Controller
         $description = $operationFinanciere->description;
         $deletedId = $operationFinanciere->id;
 
-        $this->tresorerieService->delete($operationFinanciere);
+        $this->tresorerieService->delete(
+            actor: $request->user(),
+            operation: $operationFinanciere,
+        );
 
         $aggregates = $this->tresorerieService->computeGlobalAggregates();
 
@@ -106,6 +114,50 @@ class OperationFinanciereController extends Controller
             'synthese' => $aggregates['synthese'],
             'mensuel' => $aggregates['mensuel'],
             'periodes' => $aggregates['periodes'],
+        ], 200);
+    }
+
+    public function regularize(
+        RegularizeOperationFinanciereRequest $request,
+        OperationFinanciere $operationFinanciere,
+    ): JsonResponse {
+        Gate::authorize('create', OperationFinanciere::class);
+
+        $regularization = $this->tresorerieService->regularize(
+            author: $request->user(),
+            originOperation: $operationFinanciere,
+            data: $request->validated(),
+        );
+
+        $aggregates = $this->tresorerieService->computeGlobalAggregates();
+
+        return response()->json([
+            'message' => "L’écriture de régularisation « {$regularization->description} » a été enregistrée.",
+            'operation' => (new OperationFinanciereResource($regularization))->resolve($request),
+            'synthese' => $aggregates['synthese'],
+            'mensuel' => $aggregates['mensuel'],
+            'periodes' => $aggregates['periodes'],
+        ], 201);
+    }
+
+    public function auditIndex(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', OperationFinanciere::class);
+
+        $rawOperationId = $request->query('operation_id');
+        $operationId = is_numeric($rawOperationId) ? (int) $rawOperationId : null;
+        $rawLimit = $request->query('limit');
+        $limit = is_numeric($rawLimit) ? (int) $rawLimit : 50;
+
+        $logs = $this->tresorerieService->listAuditLogs(
+            operationId: $operationId,
+            limit: $limit,
+        );
+
+        return response()->json([
+            'audits' => OperationFinanciereAuditResource::collection($logs)->resolve($request),
+            'count' => $logs->count(),
+            'fuseau_horaire' => TresorerieService::accountingTimezone(),
         ], 200);
     }
 }

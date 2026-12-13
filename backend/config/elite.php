@@ -21,4 +21,11 @@ return [
         Role::SECRETAIRE->value => 'secretaire@uiz.ma',
         Role::TRESORIER->value => 'tresorier@uiz.ma',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fuseau horaire de référence pour la clôture journalière de trésorerie
+    |--------------------------------------------------------------------------
+    */
+    'treasury_timezone' => env('ELITE_TREASURY_TIMEZONE', 'Africa/Casablanca'),
 ];

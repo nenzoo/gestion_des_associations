@@ -2,18 +2,27 @@
 
 namespace App\Services;
 
+use App\Enums\ActionAuditTresorerie;
 use App\Enums\TypeOperation;
+use App\Exceptions\BusinessRuleException;
 use App\Models\OperationFinanciere;
+use App\Models\OperationFinanciereAudit;
 use App\Models\Utilisateur;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class TresorerieService
 {
     /**
-     * Limite maximale SQL DECIMAL(10,2) exprimée en centimes entiers (99 999 999,99 €).
+     * Limite maximale SQL DECIMAL(10,2) exprimée en centimes entiers (99 999 999,99 DH).
      */
     public const MAX_AMOUNT_CENTS = 9_999_999_999;
+
+    /**
+     * Limite maximale d'entrées retournées par le journal d'audit.
+     */
+    public const MAX_AUDIT_LIMIT = 200;
 
     /**
      * @var array<int, string>
@@ -50,6 +59,54 @@ class TresorerieService
         11 => 'Novembre',
         12 => 'Décembre',
     ];
+
+    /**
+     * Fuseau horaire comptable de référence (Maroc).
+     */
+    public static function accountingTimezone(): string
+    {
+        return (string) config('elite.treasury_timezone', 'Africa/Casablanca');
+    }
+
+    /**
+     * Date comptable courante (YYYY-MM-DD) calculée côté serveur en heure Africa/Casablanca.
+     */
+    public static function todayAccountingDate(): string
+    {
+        return Carbon::now(self::accountingTimezone())->format('Y-m-d');
+    }
+
+    /**
+     * Date locale d'enregistrement (YYYY-MM-DD en Africa/Casablanca) issue de created_at.
+     */
+    public static function recordingDateOf(OperationFinanciere $operation): string
+    {
+        if ($operation->created_at !== null) {
+            return $operation->created_at
+                ->copy()
+                ->timezone(self::accountingTimezone())
+                ->format('Y-m-d');
+        }
+
+        return $operation->date_operation?->format('Y-m-d') ?? self::todayAccountingDate();
+    }
+
+    /**
+     * Détermine automatiquement si une opération financière est définitivement verrouillée.
+     *
+     * Règle métier : une opération n'est modifiable / supprimable que pendant sa journée
+     * d'enregistrement en heure locale Africa/Casablanca (00:00 -> 23:59:59).
+     * Dès le lendemain 00:00:00, ou si sa date comptable ne correspond plus à la journée
+     * courante, elle est automatiquement verrouillée sans intervention manuelle.
+     */
+    public static function isOperationLocked(OperationFinanciere $operation): bool
+    {
+        $today = self::todayAccountingDate();
+        $recordingDate = self::recordingDateOf($operation);
+        $accountingDate = $operation->date_operation?->format('Y-m-d');
+
+        return $recordingDate !== $today || $accountingDate !== $today;
+    }
 
     /**
      * Normalise une entrée brute de montant en chaîne décimale sans multiplication par float.
@@ -146,7 +203,9 @@ class TresorerieService
      *     synthese: array<string, mixed>,
      *     mensuel: list<array<string, mixed>>,
      *     periodes: list<array<string, string>>,
-     *     filtered_count: int
+     *     filtered_count: int,
+     *     date_comptable_courante: string,
+     *     fuseau_horaire: string
      * }
      */
     public function overview(
@@ -162,7 +221,8 @@ class TresorerieService
         $aggregates = $this->computeAggregatesFromCollection($allOperations);
 
         $filteredQuery = OperationFinanciere::query()
-            ->with('utilisateur')
+            ->with(['utilisateur', 'operationOrigine'])
+            ->withCount('regularisations')
             ->orderByDesc('date_operation')
             ->orderByDesc('id');
 
@@ -186,6 +246,7 @@ class TresorerieService
                     ->where('description', 'like', $like)
                     ->orWhere('categorie', 'like', $like)
                     ->orWhere('note', 'like', $like)
+                    ->orWhere('motif_regularisation', 'like', $like)
                     ->orWhere('justificatif', 'like', $like)
                     ->orWhere('type_operation', 'like', $like);
             });
@@ -199,6 +260,8 @@ class TresorerieService
             'mensuel' => $aggregates['mensuel'],
             'periodes' => $aggregates['periodes'],
             'filtered_count' => $filteredOperations->count(),
+            'date_comptable_courante' => self::todayAccountingDate(),
+            'fuseau_horaire' => self::accountingTimezone(),
         ];
     }
 
@@ -222,61 +285,278 @@ class TresorerieService
     }
 
     /**
+     * Crée une nouvelle opération financière pour la journée comptable courante
+     * et inscrit une trace immuable dans le journal d'audit.
+     *
      * @param  array<string, mixed>  $data
      */
     public function create(Utilisateur $author, array $data): OperationFinanciere
     {
+        $today = self::todayAccountingDate();
+        $requestedDate = (string) ($data['date_operation'] ?? $today);
+
+        if ($requestedDate !== $today) {
+            throw new BusinessRuleException(
+                message: "La date de l’opération doit correspondre à la journée comptable en cours ({$today}, Africa/Casablanca).",
+                errorCode: 'INVALID_ACCOUNTING_DATE',
+                statusCode: 422,
+            );
+        }
+
         $cents = self::decimalStringToCents((string) $data['montant']);
         $normalizedAmount = self::centsToDecimalString($cents);
 
-        $operation = OperationFinanciere::query()->create([
-            'type_operation' => TypeOperation::from((string) $data['type_operation']),
-            'description' => trim((string) $data['description']),
-            'categorie' => trim((string) $data['categorie']),
-            'montant' => $normalizedAmount,
-            'date_operation' => (string) $data['date_operation'],
-            'note' => isset($data['note']) && trim((string) $data['note']) !== ''
-                ? trim((string) $data['note'])
-                : null,
-            'justificatif' => isset($data['justificatif']) && trim((string) $data['justificatif']) !== ''
-                ? trim((string) $data['justificatif'])
-                : null,
-            'utilisateur_id' => $author->id,
-        ]);
+        return DB::transaction(function () use ($author, $data, $normalizedAmount, $today): OperationFinanciere {
+            $operation = OperationFinanciere::query()->create([
+                'type_operation' => TypeOperation::from((string) $data['type_operation']),
+                'description' => trim((string) $data['description']),
+                'categorie' => trim((string) $data['categorie']),
+                'montant' => $normalizedAmount,
+                'date_operation' => $today,
+                'note' => isset($data['note']) && trim((string) $data['note']) !== ''
+                    ? trim((string) $data['note'])
+                    : null,
+                'justificatif' => isset($data['justificatif']) && trim((string) $data['justificatif']) !== ''
+                    ? trim((string) $data['justificatif'])
+                    : null,
+                'est_regularisation' => false,
+                'operation_origine_id' => null,
+                'motif_regularisation' => null,
+                'utilisateur_id' => $author->id,
+            ]);
 
-        return $operation->load('utilisateur');
+            $this->recordAudit(
+                operationId: $operation->id,
+                actor: $author,
+                action: ActionAuditTresorerie::CREATION,
+                oldValues: null,
+                newValues: $operation->toAuditSnapshot(),
+            );
+
+            return $operation->load(['utilisateur', 'operationOrigine'])->loadCount('regularisations');
+        });
     }
 
     /**
+     * Modifie une opération financière UNIQUEMENT si elle appartient à la journée en cours
+     * (Africa/Casablanca), interdit toute modification de date, et journalise l'audit.
+     *
      * @param  array<string, mixed>  $data
      */
-    public function update(OperationFinanciere $operation, array $data): OperationFinanciere
+    public function update(Utilisateur $actor, OperationFinanciere $operation, array $data): OperationFinanciere
     {
         $cents = self::decimalStringToCents((string) $data['montant']);
         $normalizedAmount = self::centsToDecimalString($cents);
 
-        // utilisateur_id est strictement immuable après création
-        $operation->fill([
-            'type_operation' => TypeOperation::from((string) $data['type_operation']),
-            'description' => trim((string) $data['description']),
-            'categorie' => trim((string) $data['categorie']),
-            'montant' => $normalizedAmount,
-            'date_operation' => (string) $data['date_operation'],
-            'note' => isset($data['note']) && trim((string) $data['note']) !== ''
-                ? trim((string) $data['note'])
-                : null,
-            'justificatif' => isset($data['justificatif']) && trim((string) $data['justificatif']) !== ''
-                ? trim((string) $data['justificatif'])
-                : null,
-        ]);
-        $operation->save();
+        return DB::transaction(function () use ($actor, $operation, $data, $normalizedAmount): OperationFinanciere {
+            /** @var OperationFinanciere $locked */
+            $locked = OperationFinanciere::query()
+                ->whereKey($operation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return $operation->fresh(['utilisateur']);
+            if (self::isOperationLocked($locked)) {
+                throw new BusinessRuleException(
+                    message: 'Cette opération est définitivement verrouillée depuis le jour suivant son enregistrement. Utilisez une écriture de régularisation pour corriger une erreur.',
+                    errorCode: 'OPERATION_LOCKED',
+                    statusCode: 403,
+                );
+            }
+
+            $today = self::todayAccountingDate();
+            $requestedDate = (string) ($data['date_operation'] ?? $today);
+            if ($requestedDate !== $today) {
+                throw new BusinessRuleException(
+                    message: "Impossible de modifier la date d’une opération : elle doit rester fixée à la journée comptable en cours ({$today}, Africa/Casablanca).",
+                    errorCode: 'OPERATION_DATE_IMMUTABLE',
+                    statusCode: 422,
+                );
+            }
+
+            $beforeSnapshot = $locked->toAuditSnapshot();
+
+            // utilisateur_id, date_operation, est_regularisation et operation_origine_id restent strictement immuables
+            $locked->fill([
+                'type_operation' => TypeOperation::from((string) $data['type_operation']),
+                'description' => trim((string) $data['description']),
+                'categorie' => trim((string) $data['categorie']),
+                'montant' => $normalizedAmount,
+                'note' => isset($data['note']) && trim((string) $data['note']) !== ''
+                    ? trim((string) $data['note'])
+                    : null,
+                'justificatif' => isset($data['justificatif']) && trim((string) $data['justificatif']) !== ''
+                    ? trim((string) $data['justificatif'])
+                    : null,
+            ]);
+            $locked->save();
+
+            $afterSnapshot = $locked->toAuditSnapshot();
+
+            $this->recordAudit(
+                operationId: $locked->id,
+                actor: $actor,
+                action: ActionAuditTresorerie::MODIFICATION,
+                oldValues: $beforeSnapshot,
+                newValues: $afterSnapshot,
+            );
+
+            return $locked->fresh(['utilisateur', 'operationOrigine'])->loadCount('regularisations');
+        });
     }
 
-    public function delete(OperationFinanciere $operation): void
+    /**
+     * Supprime une opération financière UNIQUEMENT si elle appartient à la journée en cours
+     * et n'est référencée par aucune écriture de régularisation, en laissant une trace d'audit.
+     */
+    public function delete(Utilisateur $actor, OperationFinanciere $operation): void
     {
-        $operation->delete();
+        DB::transaction(function () use ($actor, $operation): void {
+            /** @var OperationFinanciere $locked */
+            $locked = OperationFinanciere::query()
+                ->whereKey($operation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (self::isOperationLocked($locked)) {
+                throw new BusinessRuleException(
+                    message: 'Cette opération est définitivement verrouillée depuis le jour suivant son enregistrement et ne peut plus être supprimée. Créez une écriture de régularisation si nécessaire.',
+                    errorCode: 'OPERATION_LOCKED',
+                    statusCode: 403,
+                );
+            }
+
+            if ($locked->regularisations()->exists()) {
+                throw new BusinessRuleException(
+                    message: 'Cette opération est liée à une écriture de régularisation et ne peut pas être supprimée.',
+                    errorCode: 'OPERATION_HAS_REGULARIZATIONS',
+                    statusCode: 409,
+                );
+            }
+
+            $deletedId = $locked->id;
+            $beforeSnapshot = $locked->toAuditSnapshot();
+
+            $locked->delete();
+
+            $this->recordAudit(
+                operationId: $deletedId,
+                actor: $actor,
+                action: ActionAuditTresorerie::SUPPRESSION,
+                oldValues: $beforeSnapshot,
+                newValues: null,
+            );
+        });
+    }
+
+    /**
+     * Crée une nouvelle écriture financière de régularisation liée à une opération verrouillée,
+     * sans jamais modifier l'opération d'origine.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function regularize(
+        Utilisateur $author,
+        OperationFinanciere $originOperation,
+        array $data,
+    ): OperationFinanciere {
+        $cents = self::decimalStringToCents((string) $data['montant']);
+        $normalizedAmount = self::centsToDecimalString($cents);
+        $today = self::todayAccountingDate();
+        $motif = trim((string) $data['motif_regularisation']);
+
+        return DB::transaction(function () use ($author, $originOperation, $data, $normalizedAmount, $today, $motif): OperationFinanciere {
+            /** @var OperationFinanciere $lockedOrigin */
+            $lockedOrigin = OperationFinanciere::query()
+                ->whereKey($originOperation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! self::isOperationLocked($lockedOrigin)) {
+                throw new BusinessRuleException(
+                    message: 'Cette opération appartient encore à la journée en cours : modifiez-la ou supprimez-la directement sans créer de régularisation.',
+                    errorCode: 'OPERATION_NOT_LOCKED',
+                    statusCode: 409,
+                );
+            }
+
+            $originSnapshot = $lockedOrigin->toAuditSnapshot();
+
+            $regularization = OperationFinanciere::query()->create([
+                'type_operation' => TypeOperation::from((string) $data['type_operation']),
+                'description' => trim((string) $data['description']),
+                'categorie' => trim((string) $data['categorie']),
+                'montant' => $normalizedAmount,
+                'date_operation' => $today,
+                'note' => isset($data['note']) && trim((string) $data['note']) !== ''
+                    ? trim((string) $data['note'])
+                    : null,
+                'justificatif' => isset($data['justificatif']) && trim((string) $data['justificatif']) !== ''
+                    ? trim((string) $data['justificatif'])
+                    : null,
+                'est_regularisation' => true,
+                'operation_origine_id' => $lockedOrigin->id,
+                'motif_regularisation' => $motif,
+                'utilisateur_id' => $author->id,
+            ]);
+
+            $this->recordAudit(
+                operationId: $regularization->id,
+                actor: $author,
+                action: ActionAuditTresorerie::REGULARISATION,
+                oldValues: [
+                    'operation_origine_id' => $lockedOrigin->id,
+                    'operation_origine' => $originSnapshot,
+                ],
+                newValues: $regularization->toAuditSnapshot(),
+            );
+
+            return $regularization->load(['utilisateur', 'operationOrigine'])->loadCount('regularisations');
+        });
+    }
+
+    /**
+     * Consulte le journal d'audit immuable (ordre antéchronologique).
+     *
+     * @return Collection<int, OperationFinanciereAudit>
+     */
+    public function listAuditLogs(?int $operationId = null, int $limit = 50): Collection
+    {
+        $safeLimit = min(max($limit, 1), self::MAX_AUDIT_LIMIT);
+
+        $query = OperationFinanciereAudit::query()
+            ->with('utilisateur')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($safeLimit);
+
+        if ($operationId !== null && $operationId > 0) {
+            $query->where('operation_financiere_id', $operationId);
+        }
+
+        return $query->get();
+    }
+
+    /**
+     * Enregistre une ligne immuable dans le journal d'audit.
+     *
+     * @param  array<string, mixed>|null  $oldValues
+     * @param  array<string, mixed>|null  $newValues
+     */
+    private function recordAudit(
+        int $operationId,
+        Utilisateur $actor,
+        ActionAuditTresorerie $action,
+        ?array $oldValues,
+        ?array $newValues,
+    ): OperationFinanciereAudit {
+        return OperationFinanciereAudit::query()->create([
+            'operation_financiere_id' => $operationId,
+            'utilisateur_id' => $actor->id,
+            'action' => $action,
+            'anciennes_valeurs' => $oldValues,
+            'nouvelles_valeurs' => $newValues,
+            'created_at' => Carbon::now(),
+        ]);
     }
 
     /**

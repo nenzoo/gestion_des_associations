@@ -21,13 +21,14 @@ class StoreOperationFinanciereRequest extends FormRequest
         $rawType = $this->input('type_operation');
         $rawNote = $this->input('note');
         $rawJustificatif = $this->input('justificatif');
+        $rawDate = $this->input('date_operation');
 
         $this->merge([
             'type_operation' => is_string($rawType) ? mb_strtoupper(trim($rawType)) : $rawType,
             'description' => is_string($this->input('description')) ? trim($this->input('description')) : $this->input('description'),
             'categorie' => is_string($this->input('categorie')) ? trim($this->input('categorie')) : $this->input('categorie'),
             'montant' => TresorerieService::normalizeAmountInput($this->input('montant')),
-            'date_operation' => is_string($this->input('date_operation')) ? trim($this->input('date_operation')) : $this->input('date_operation'),
+            'date_operation' => is_string($rawDate) ? trim($rawDate) : $rawDate,
             'note' => is_string($rawNote) && trim($rawNote) !== '' ? trim($rawNote) : null,
             'justificatif' => is_string($rawJustificatif) && trim($rawJustificatif) !== '' ? trim($rawJustificatif) : null,
         ]);
@@ -58,24 +59,43 @@ class StoreOperationFinanciereRequest extends FormRequest
 
                     $units = ltrim($matches[1], '0');
                     if (strlen($units) > 8) {
-                        $fail('Le montant dépasse la limite autorisée (99 999 999,99 €).');
+                        $fail('Le montant dépasse la limite autorisée (99 999 999,99 DH).');
 
                         return;
                     }
 
                     $cents = TresorerieService::decimalStringToCents($value);
                     if ($cents < 1) {
-                        $fail('Le montant doit être strictement supérieur à 0 €.');
+                        $fail('Le montant doit être strictement supérieur à 0 DH.');
 
                         return;
                     }
 
                     if ($cents > TresorerieService::MAX_AMOUNT_CENTS) {
-                        $fail('Le montant dépasse la limite autorisée (99 999 999,99 €).');
+                        $fail('Le montant dépasse la limite autorisée (99 999 999,99 DH).');
                     }
                 },
             ],
-            'date_operation' => ['required', 'date_format:Y-m-d'],
+            'date_operation' => [
+                'required',
+                'date_format:Y-m-d',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! is_string($value)) {
+                        return;
+                    }
+
+                    $today = TresorerieService::todayAccountingDate();
+                    if ($value < $today) {
+                        $fail("Impossible d’antidater une opération : la date doit correspondre à la journée comptable en cours ({$today}, Africa/Casablanca).");
+
+                        return;
+                    }
+
+                    if ($value > $today) {
+                        $fail("Impossible de postdater une opération : la date doit correspondre à la journée comptable en cours ({$today}, Africa/Casablanca).");
+                    }
+                },
+            ],
             'note' => ['nullable', 'string', 'max:1000'],
             'justificatif' => [
                 'nullable',
