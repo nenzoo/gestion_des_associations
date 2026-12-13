@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ANNOUNCEMENT_CATEGORIES,
+  PUBLICATION_TYPES,
   fetchPublicAnnouncements,
   createAnnouncementApi,
   updateAnnouncementApi,
@@ -8,6 +10,8 @@ import {
 } from '../../services/announcementApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import CoverImageField from '../../components/CoverImageField';
+import RichTextEditor from '../../components/RichTextEditor';
+import GalleryImagesField from '../../components/GalleryImagesField';
 import './ManagementPages.css';
 
 function SearchFieldIcon() {
@@ -73,17 +77,46 @@ function CloseModalIcon() {
   );
 }
 
+function htmlToPlainText(html) {
+  return String(html || '')
+    .replace(/<\/(p|h2|h3|li)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function plainTextToSimpleHtml(text) {
+  const clean = String(text || '').trim();
+  if (!clean) {
+    return '';
+  }
+  const escaped = clean
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped
+    .split(/\n{2,}/)
+    .map((block) => `<p>${block.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
 const DEFAULT_ANNOUNCEMENT_FORM = {
+  typePublication: PUBLICATION_TYPES.SHORT,
   title: '',
+  summary: '',
   category: 'Vie associative',
   content: '',
   imageFile: null,
   removeImage: false,
+  additionalImageFiles: [],
+  removedImageIds: [],
 };
 
 function ManagementAnnouncementsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
   const [announcements, setAnnouncements] = useState([]);
   const [totalPublishedCount, setTotalPublishedCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -91,14 +124,15 @@ function ManagementAnnouncementsPage() {
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  // État de l'éditeur (Création / Modification — Figma 2:62253)
+  // État de l'éditeur (Création / Modification)
   const [editorMode, setEditorMode] = useState(null); // 'CREATE' | 'EDIT' | null
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [formData, setFormData] = useState(DEFAULT_ANNOUNCEMENT_FORM);
   const [editorError, setEditorError] = useState('');
   const [imageFieldError, setImageFieldError] = useState('');
+  const [galleryFieldError, setGalleryFieldError] = useState('');
 
-  // État du dialogue de suppression (Figma 2:62087)
+  // État du dialogue de suppression
   const [deleteModalAnnouncement, setDeleteModalAnnouncement] = useState(null);
   const [deleteError, setDeleteError] = useState('');
 
@@ -109,6 +143,7 @@ function ManagementAnnouncementsPage() {
     fetchPublicAnnouncements({
       search: searchQuery,
       category: categoryFilter,
+      typePublication: typeFilter,
     }).then((result) => {
       if (!active) {
         return;
@@ -118,16 +153,18 @@ function ManagementAnnouncementsPage() {
         setTotalPublishedCount(result.totalPublishedCount);
         setLoadError('');
       } else {
-        setLoadError(result.error || 'Impossible de charger les annonces.');
+        setLoadError(result.error || 'Impossible de charger les publications.');
       }
       setIsLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [searchQuery, categoryFilter, reloadKey]);
+  }, [searchQuery, categoryFilter, typeFilter, reloadKey]);
 
   const visibleAnnouncements = announcements;
+  const isArticleMode =
+    formData.typePublication === PUBLICATION_TYPES.ARTICLE;
 
   const handleOpenCreateModal = () => {
     setEditorMode('CREATE');
@@ -135,20 +172,29 @@ function ManagementAnnouncementsPage() {
     setFormData(DEFAULT_ANNOUNCEMENT_FORM);
     setEditorError('');
     setImageFieldError('');
+    setGalleryFieldError('');
   };
 
   const handleOpenEditModal = (ann) => {
     setEditorMode('EDIT');
     setEditingAnnouncement(ann);
     setFormData({
+      typePublication:
+        ann.typePublication === PUBLICATION_TYPES.ARTICLE
+          ? PUBLICATION_TYPES.ARTICLE
+          : PUBLICATION_TYPES.SHORT,
       title: ann.title || '',
+      summary: ann.summary || ann.excerpt || '',
       category: ann.category || 'Vie associative',
-      content: ann.content || ann.excerpt || '',
+      content: ann.content || '',
       imageFile: null,
       removeImage: false,
+      additionalImageFiles: [],
+      removedImageIds: [],
     });
     setEditorError('');
     setImageFieldError('');
+    setGalleryFieldError('');
   };
 
   const handleCloseEditorModal = () => {
@@ -156,6 +202,7 @@ function ManagementAnnouncementsPage() {
     setEditingAnnouncement(null);
     setEditorError('');
     setImageFieldError('');
+    setGalleryFieldError('');
   };
 
   const handleFieldChange = (field, value) => {
@@ -172,6 +219,59 @@ function ManagementAnnouncementsPage() {
     ) {
       setImageFieldError('');
     }
+    if (
+      (field === 'additionalImageFiles' || field === 'removedImageIds') &&
+      galleryFieldError
+    ) {
+      setGalleryFieldError('');
+    }
+  };
+
+  const handleSwitchType = (nextType) => {
+    if (nextType === formData.typePublication || isSubmitting) {
+      return;
+    }
+
+    setFormData((prev) => {
+      let convertedContent = prev.content;
+      if (
+        nextType === PUBLICATION_TYPES.ARTICLE &&
+        prev.typePublication === PUBLICATION_TYPES.SHORT
+      ) {
+        convertedContent = plainTextToSimpleHtml(prev.content);
+      } else if (
+        nextType === PUBLICATION_TYPES.SHORT &&
+        prev.typePublication === PUBLICATION_TYPES.ARTICLE
+      ) {
+        convertedContent = htmlToPlainText(prev.content);
+      }
+
+      return {
+        ...prev,
+        typePublication: nextType,
+        content: convertedContent,
+        additionalImageFiles:
+          nextType === PUBLICATION_TYPES.SHORT ? [] : prev.additionalImageFiles,
+      };
+    });
+
+    setEditorError('');
+    setGalleryFieldError('');
+  };
+
+  const handleToggleRemoveExistingGalleryImage = (imageId) => {
+    setFormData((prev) => {
+      const exists = prev.removedImageIds.includes(imageId);
+      return {
+        ...prev,
+        removedImageIds: exists
+          ? prev.removedImageIds.filter((id) => id !== imageId)
+          : [...prev.removedImageIds, imageId],
+      };
+    });
+    if (galleryFieldError) {
+      setGalleryFieldError('');
+    }
   };
 
   const handleSubmitAnnouncementForm = async (event) => {
@@ -181,16 +281,36 @@ function ManagementAnnouncementsPage() {
     }
 
     const payload = {
+      typePublication: formData.typePublication,
       title: formData.title,
+      summary: formData.summary,
       category: formData.category,
       content: formData.content,
       imageFile: formData.imageFile,
       removeImage: formData.removeImage,
+      additionalImageFiles: isArticleMode ? formData.additionalImageFiles : [],
+      removedImageIds: isArticleMode ? formData.removedImageIds : [],
     };
 
     setIsSubmitting(true);
     setEditorError('');
     setImageFieldError('');
+    setGalleryFieldError('');
+
+    const extractGalleryError = (errors) => {
+      if (!errors || typeof errors !== 'object') {
+        return '';
+      }
+      if (errors.images_supplementaires?.[0]) {
+        return String(errors.images_supplementaires[0]);
+      }
+      const nestedKey = Object.keys(errors).find((key) =>
+        key.startsWith('images_supplementaires.')
+      );
+      return nestedKey && errors[nestedKey]?.[0]
+        ? String(errors[nestedKey][0])
+        : '';
+    };
 
     if (editorMode === 'CREATE') {
       const result = await createAnnouncementApi(payload);
@@ -199,7 +319,11 @@ function ManagementAnnouncementsPage() {
         if (result.errors?.image?.[0]) {
           setImageFieldError(String(result.errors.image[0]));
         }
-        setEditorError(result.error || 'Impossible de publier cette annonce.');
+        const gErr = extractGalleryError(result.errors);
+        if (gErr) {
+          setGalleryFieldError(gErr);
+        }
+        setEditorError(result.error || 'Impossible de publier ce contenu.');
         return;
       }
       setFeedbackMessage(result.message);
@@ -217,6 +341,10 @@ function ManagementAnnouncementsPage() {
       if (!result.ok) {
         if (result.errors?.image?.[0]) {
           setImageFieldError(String(result.errors.image[0]));
+        }
+        const gErr = extractGalleryError(result.errors);
+        if (gErr) {
+          setGalleryFieldError(gErr);
         }
         setEditorError(
           result.error || 'Impossible d’enregistrer les modifications.'
@@ -252,7 +380,9 @@ function ManagementAnnouncementsPage() {
     const result = await deleteAnnouncementApi(deleteModalAnnouncement.id);
     setIsSubmitting(false);
     if (!result.ok) {
-      setDeleteError(result.error || 'Impossible de supprimer cette annonce.');
+      setDeleteError(
+        result.error || 'Impossible de supprimer cette publication.'
+      );
       return;
     }
     setFeedbackMessage(result.message);
@@ -260,12 +390,15 @@ function ManagementAnnouncementsPage() {
     setReloadKey((k) => k + 1);
   };
 
+  const existingGalleryCount =
+    editingAnnouncement?.additionalImages?.length || 0;
+
   return (
     <>
-      {/* 1. En-tête de page avec bouton Créer une annonce (2:60601 Bureau / 2:60694 Mobile) */}
+      {/* 1. En-tête de page */}
       <div className="management-page-header" data-node-id="2:60601">
         <p className="management-page-header__eyebrow" data-node-id="2:60602">
-          GESTION DES ANNONCES
+          PUBLICATIONS ÉDITORIALES ELITE
         </p>
 
         <div className="management-page-header__row" data-node-id="2:60603">
@@ -280,7 +413,8 @@ function ManagementAnnouncementsPage() {
               className="management-page-header__subtitle"
               data-node-id="2:60606"
             >
-              Partagez les infos qui font vivre le campus.
+              Publiez des annonces courtes ou des articles détaillés destinés
+              aux étudiants.
             </p>
           </div>
 
@@ -296,7 +430,7 @@ function ManagementAnnouncementsPage() {
               className="management-btn-primary__icon"
               data-node-id="2:63654"
             />
-            <span data-node-id="2:60609">Créer une annonce</span>
+            <span data-node-id="2:60609">Nouvelle publication</span>
           </button>
         </div>
       </div>
@@ -316,7 +450,7 @@ function ManagementAnnouncementsPage() {
         </div>
       )}
 
-      {/* 2. Barre de recherche et filtre (2:60610 Bureau / 2:60703 Mobile) */}
+      {/* 2. Barre de recherche et filtres (catégorie + type) */}
       <div className="management-toolbar" data-node-id="2:60610">
         <label className="management-search-box" data-node-id="2:60611">
           <span className="management-search-box__icon" data-node-id="2:63657">
@@ -325,24 +459,33 @@ function ManagementAnnouncementsPage() {
           <input
             type="search"
             className="management-search-box__input"
-            placeholder="Rechercher une annonce"
+            placeholder="Rechercher une publication"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            aria-label="Rechercher une annonce"
+            aria-label="Rechercher une publication"
             data-node-id="2:60613"
           />
         </label>
 
         <select
           className="management-filter-select"
+          value={typeFilter}
+          onChange={(event) => setTypeFilter(event.target.value)}
+          aria-label="Filtrer par type de publication"
+        >
+          <option value="ALL">Tous les types</option>
+          <option value={PUBLICATION_TYPES.SHORT}>Annonces courtes</option>
+          <option value={PUBLICATION_TYPES.ARTICLE}>Articles détaillés</option>
+        </select>
+
+        <select
+          className="management-filter-select"
           value={categoryFilter}
           onChange={(event) => setCategoryFilter(event.target.value)}
-          aria-label="Filtrer les annonces publiées"
+          aria-label="Filtrer les publications par catégorie"
           data-node-id="2:60614"
         >
-          <option value="ALL">
-            Publiées · {totalPublishedCount}  ⌄
-          </option>
+          <option value="ALL">Publiées · {totalPublishedCount}  ⌄</option>
           {ANNOUNCEMENT_CATEGORIES.map((category) => (
             <option key={category} value={category}>
               {category}
@@ -351,7 +494,7 @@ function ManagementAnnouncementsPage() {
         </select>
       </div>
 
-      {/* 3. Liste des cartes d'annonces (2:60616 Bureau / 2:60709 Mobile) */}
+      {/* 3. Liste des cartes de publications */}
       <div className="management-announcements-list" data-node-id="2:60616">
         {loadError ? (
           <div className="management-announcement-card" role="alert">
@@ -360,13 +503,13 @@ function ManagementAnnouncementsPage() {
         ) : isLoading ? (
           <div className="management-announcement-card">
             <p className="management-table__secondary-text">
-              Chargement des annonces…
+              Chargement des publications…
             </p>
           </div>
         ) : visibleAnnouncements.length === 0 ? (
           <div className="management-announcement-card">
             <p className="management-table__secondary-text">
-              Aucune annonce publiée ne correspond à votre recherche.
+              Aucune publication ne correspond à votre recherche.
             </p>
           </div>
         ) : (
@@ -400,10 +543,13 @@ function ManagementAnnouncementsPage() {
                     data-node-id="2:60620"
                   >
                     <span
-                      className="management-status-badge management-status-badge--accepted"
-                      data-node-id="2:60621"
+                      className={`management-status-badge ${
+                        ann.isDetailedArticle
+                          ? 'management-status-badge--article'
+                          : 'management-status-badge--short'
+                      }`}
                     >
-                      {ann.publicationStatus || 'Publiée'}
+                      {ann.typeLabel}
                     </span>
                     <span
                       className="management-status-badge management-status-badge--category"
@@ -411,13 +557,22 @@ function ManagementAnnouncementsPage() {
                     >
                       {ann.category}
                     </span>
+                    {ann.isDetailedArticle &&
+                      ann.additionalImages.length > 0 && (
+                        <span className="management-status-badge management-status-badge--former">
+                          {ann.additionalImages.length}{' '}
+                          {ann.additionalImages.length > 1
+                            ? 'photos en galerie'
+                            : 'photo en galerie'}
+                        </span>
+                      )}
                   </div>
 
                   <p
                     className="management-announcement-card__meta"
                     data-node-id="2:60625"
                   >
-                    {ann.date} · {ann.authorName || 'Léa Moreau'}
+                    {ann.date} · {ann.authorName || 'Bureau ELITE'}
                   </p>
 
                   <h2
@@ -431,7 +586,7 @@ function ManagementAnnouncementsPage() {
                     className="management-announcement-card__content"
                     data-node-id="2:60627"
                   >
-                    {ann.content || ann.excerpt}
+                    {ann.summary || ann.excerpt}
                   </p>
 
                   <p
@@ -447,6 +602,12 @@ function ManagementAnnouncementsPage() {
                   className="management-announcement-card__actions"
                   data-node-id="2:60629"
                 >
+                  <Link
+                    to={`/annonces/${ann.id}`}
+                    className="management-action-btn management-action-btn--outline"
+                  >
+                    <span>Voir →</span>
+                  </Link>
                   <button
                     type="button"
                     className="management-action-btn management-action-btn--outline"
@@ -470,12 +631,12 @@ function ManagementAnnouncementsPage() {
         )}
       </div>
 
-      {/* 4. Pagination (2:60668) */}
+      {/* 4. Pagination */}
       <div className="management-pagination" data-node-id="2:60668">
         <p className="management-pagination__info" data-node-id="2:60669">
           {visibleAnnouncements.length <= 1
-            ? `${visibleAnnouncements.length} annonce publiée`
-            : `${visibleAnnouncements.length} annonces publiées`}
+            ? `${visibleAnnouncements.length} publication affichée`
+            : `${visibleAnnouncements.length} publications affichées`}
         </p>
 
         <div className="management-pagination__pages" data-node-id="2:60670">
@@ -508,7 +669,7 @@ function ManagementAnnouncementsPage() {
         </div>
       </div>
 
-      {/* Formulaire : Créer ou modifier une annonce (Figma 2:62253) */}
+      {/* Formulaire : Créer ou modifier une publication */}
       {editorMode && (
         <div
           className="management-modal-backdrop"
@@ -517,13 +678,13 @@ function ManagementAnnouncementsPage() {
           aria-labelledby="announcement-editor-modal-title"
         >
           <form
-            className="management-modal management-modal--editor"
+            className="management-modal management-modal--editor management-modal--editorial"
             onSubmit={handleSubmitAnnouncementForm}
             noValidate
           >
             <div className="management-modal__top">
               <span className="management-modal__context-badge">
-                GESTION DES ANNONCES
+                PUBLICATIONS ÉDITORIALES
               </span>
               <button
                 type="button"
@@ -540,75 +701,143 @@ function ManagementAnnouncementsPage() {
               className="management-modal__title"
             >
               {editorMode === 'CREATE'
-                ? 'Créer une annonce'
-                : 'Modifier l’annonce'}
+                ? 'Nouvelle publication'
+                : 'Modifier la publication'}
             </h2>
 
             <p className="management-modal__desc">
-              Cette annonce sera immédiatement visible sur la page d’accueil du
-              site public et dans l’espace membre.
+              Choisissez le format adapté : une annonce courte pour une
+              communication rapide, ou un article détaillé avec mise en forme et
+              galerie photos.
             </p>
 
-            {/* Champ · Titre * */}
+            {/* 1. Sélecteur du type de publication */}
             <div className="management-modal__field">
-              <label
-                htmlFor="announcement-title-input"
-                className="management-modal__label"
+              <span className="management-modal__label">
+                Type de publication *
+              </span>
+              <div
+                className="editorial-type-selector"
+                role="radiogroup"
+                aria-label="Type de publication"
               >
-                Titre *
-              </label>
-              <input
-                id="announcement-title-input"
-                type="text"
-                className="management-modal__input"
-                placeholder="Ex. Le programme de novembre est là ✨"
-                value={formData.title}
-                onChange={(e) => handleFieldChange('title', e.target.value)}
-                required
-              />
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!isArticleMode}
+                  className={`editorial-type-option ${
+                    !isArticleMode ? 'editorial-type-option--active' : ''
+                  }`}
+                  onClick={() => handleSwitchType(PUBLICATION_TYPES.SHORT)}
+                  disabled={isSubmitting}
+                >
+                  <span className="editorial-type-option__title">
+                    Annonce courte
+                  </span>
+                  <span className="editorial-type-option__desc">
+                    Message rapide et direct pour le campus
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isArticleMode}
+                  className={`editorial-type-option ${
+                    isArticleMode ? 'editorial-type-option--active' : ''
+                  }`}
+                  onClick={() => handleSwitchType(PUBLICATION_TYPES.ARTICLE)}
+                  disabled={isSubmitting}
+                >
+                  <span className="editorial-type-option__title">
+                    Article détaillé
+                  </span>
+                  <span className="editorial-type-option__desc">
+                    Contenu structuré avec titres, listes, liens et photos
+                  </span>
+                </button>
+              </div>
+
+              {editorMode === 'EDIT' &&
+                !isArticleMode &&
+                existingGalleryCount > 0 && (
+                  <p className="management-modal__hint">
+                    En enregistrant cet article comme annonce courte, les{' '}
+                    {existingGalleryCount} images supplémentaires de la galerie
+                    seront supprimées.
+                  </p>
+                )}
             </div>
 
-            {/* Champ · Catégorie * */}
-            <div className="management-modal__field">
-              <label
-                htmlFor="announcement-category-select"
-                className="management-modal__label"
-              >
-                Catégorie *
-              </label>
-              <select
-                id="announcement-category-select"
-                className="management-modal__select"
-                value={formData.category}
-                onChange={(e) => handleFieldChange('category', e.target.value)}
-              >
-                {ANNOUNCEMENT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
+            {/* 2. Titre & Catégorie */}
+            <div className="management-modal__grid-2">
+              <div className="management-modal__field">
+                <label
+                  htmlFor="announcement-title-input"
+                  className="management-modal__label"
+                >
+                  Titre *
+                </label>
+                <input
+                  id="announcement-title-input"
+                  type="text"
+                  className="management-modal__input"
+                  value={formData.title}
+                  onChange={(e) => handleFieldChange('title', e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="management-modal__field">
+                <label
+                  htmlFor="announcement-category-select"
+                  className="management-modal__label"
+                >
+                  Catégorie *
+                </label>
+                <select
+                  id="announcement-category-select"
+                  className="management-modal__select"
+                  value={formData.category}
+                  onChange={(e) =>
+                    handleFieldChange('category', e.target.value)
+                  }
+                >
+                  {ANNOUNCEMENT_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            {/* Champ · Contenu de l’annonce * */}
+            {/* 3. Résumé pour l'aperçu */}
             <div className="management-modal__field">
-              <label
-                htmlFor="announcement-content-textarea"
-                className="management-modal__label"
-              >
-                Contenu de l’annonce *
-              </label>
+              <div className="editorial-field-label-row">
+                <label
+                  htmlFor="announcement-summary-textarea"
+                  className="management-modal__label"
+                >
+                  Résumé (aperçu) *
+                </label>
+                <span className="editorial-char-counter">
+                  {formData.summary.length} / 320
+                </span>
+              </div>
               <textarea
-                id="announcement-content-textarea"
-                className="management-modal__textarea"
-                placeholder="Rédigez le message complet destiné aux étudiants du campus."
-                value={formData.content}
-                onChange={(e) => handleFieldChange('content', e.target.value)}
+                id="announcement-summary-textarea"
+                className="management-modal__textarea management-modal__textarea--summary"
+                rows={2}
+                maxLength={320}
+                placeholder="Résumé court affiché sur les cartes et en introduction de la publication."
+                value={formData.summary}
+                onChange={(e) => handleFieldChange('summary', e.target.value)}
                 required
               />
             </div>
 
-            {/* Champ · Image de couverture (facultative) */}
+            {/* 4. Image de couverture (facultative) */}
             <CoverImageField
               id="announcement-cover-image-input"
               label="Image de couverture (facultative)"
@@ -622,6 +851,58 @@ function ManagementAnnouncementsPage() {
               disabled={isSubmitting}
               externalError={imageFieldError}
             />
+
+            {/* 5. Contenu adapté au type choisi */}
+            {isArticleMode ? (
+              <div className="management-modal__field">
+                <label
+                  htmlFor="announcement-rich-editor"
+                  className="management-modal__label"
+                >
+                  Contenu détaillé de l’article *
+                </label>
+                <RichTextEditor
+                  id="announcement-rich-editor"
+                  value={formData.content}
+                  onChange={(html) => handleFieldChange('content', html)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            ) : (
+              <div className="management-modal__field">
+                <label
+                  htmlFor="announcement-content-textarea"
+                  className="management-modal__label"
+                >
+                  Contenu court *
+                </label>
+                <textarea
+                  id="announcement-content-textarea"
+                  className="management-modal__textarea"
+                  rows={4}
+                  placeholder="Rédigez directement le message destiné aux étudiants."
+                  value={formData.content}
+                  onChange={(e) => handleFieldChange('content', e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            {/* 6. Images supplémentaires (uniquement pour Article détaillé) */}
+            {isArticleMode && (
+              <GalleryImagesField
+                id="announcement-gallery-images-input"
+                existingImages={editingAnnouncement?.additionalImages || []}
+                removedImageIds={formData.removedImageIds}
+                selectedFiles={formData.additionalImageFiles}
+                onSelectedFilesChange={(files) =>
+                  handleFieldChange('additionalImageFiles', files)
+                }
+                onToggleRemoveExisting={handleToggleRemoveExistingGalleryImage}
+                disabled={isSubmitting}
+                externalError={galleryFieldError}
+              />
+            )}
 
             {editorError && (
               <p className="management-modal__error" role="alert">
@@ -639,7 +920,9 @@ function ManagementAnnouncementsPage() {
                   {isSubmitting
                     ? 'Enregistrement…'
                     : editorMode === 'CREATE'
-                    ? 'Publier l’annonce'
+                    ? isArticleMode
+                      ? 'Publier l’article'
+                      : 'Publier l’annonce'
                     : 'Enregistrer les modifications'}
                 </span>
               </button>
@@ -655,7 +938,7 @@ function ManagementAnnouncementsPage() {
         </div>
       )}
 
-      {/* Dialogue : Supprimer cette annonce ? (Figma 2:62087) */}
+      {/* Dialogue : Supprimer cette publication ? */}
       {deleteModalAnnouncement && (
         <div
           className="management-modal-backdrop"
@@ -674,7 +957,7 @@ function ManagementAnnouncementsPage() {
                 className="management-modal__context-badge"
                 data-node-id="2:62089"
               >
-                GESTION DES ANNONCES
+                PUBLICATIONS ÉDITORIALES
               </span>
               <button
                 type="button"
@@ -699,7 +982,7 @@ function ManagementAnnouncementsPage() {
               className="management-modal__title"
               data-node-id="2:62094"
             >
-              Supprimer cette annonce ?
+              Supprimer cette publication ?
             </h2>
 
             <p className="management-modal__identity" data-node-id="2:62095">
@@ -707,8 +990,8 @@ function ManagementAnnouncementsPage() {
             </p>
 
             <p className="management-modal__desc" data-node-id="2:62096">
-              L’annonce sera retirée de la page d’accueil publique et de
-              l’espace membre.
+              La publication ainsi que ses images associées seront retirées du
+              site public et de l’espace membre.
             </p>
 
             {deleteError && (
@@ -725,7 +1008,7 @@ function ManagementAnnouncementsPage() {
                 data-node-id="2:62098"
               >
                 <span data-node-id="2:62099">
-                  {isSubmitting ? 'Suppression…' : 'Supprimer l’annonce'}
+                  {isSubmitting ? 'Suppression…' : 'Supprimer définitivement'}
                 </span>
               </button>
               <button

@@ -8,6 +8,18 @@ export const ANNOUNCEMENT_CATEGORIES = [
   'Campus',
 ];
 
+export const PUBLICATION_TYPES = {
+  SHORT: 'ANNONCE_COURTE',
+  ARTICLE: 'ARTICLE_DETAILLE',
+};
+
+export const PUBLICATION_TYPE_LABELS = {
+  [PUBLICATION_TYPES.SHORT]: 'Annonce courte',
+  [PUBLICATION_TYPES.ARTICLE]: 'Article détaillé',
+};
+
+export const MAX_ADDITIONAL_IMAGES = 8;
+
 function formatAnnouncementDate(isoDate) {
   if (!isoDate) {
     return '—';
@@ -56,6 +68,13 @@ function formatAnnouncementTime(isoDate) {
   }).format(date);
 }
 
+function stripTagsToPlainText(value) {
+  return String(value || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const AUTHOR_ROLE_LABELS = {
   PRESIDENT: 'Présidence',
   SECRETAIRE: 'Secrétariat',
@@ -68,22 +87,51 @@ export function normalizeApiAnnouncement(apiAnn) {
     return null;
   }
 
-  const authorName =
-    apiAnn.auteur?.nom_complet || 'Bureau ELITE';
+  const authorName = apiAnn.auteur?.nom_complet || 'Bureau ELITE';
   const authorRoleCode = String(apiAnn.auteur?.role || '').toUpperCase();
   const authorRoleLabel = AUTHOR_ROLE_LABELS[authorRoleCode] || 'Bureau ELITE';
+
+  const typePublication =
+    apiAnn.type_publication === PUBLICATION_TYPES.ARTICLE
+      ? PUBLICATION_TYPES.ARTICLE
+      : PUBLICATION_TYPES.SHORT;
+  const isDetailedArticle = typePublication === PUBLICATION_TYPES.ARTICLE;
+  const typeLabel =
+    String(apiAnn.type_label || '').trim() ||
+    PUBLICATION_TYPE_LABELS[typePublication];
+
   const content = String(apiAnn.contenu || '');
+  const summary =
+    String(apiAnn.resume || '').trim() ||
+    stripTagsToPlainText(content).slice(0, 220);
+
+  const additionalImages = Array.isArray(apiAnn.images_supplementaires)
+    ? apiAnn.images_supplementaires
+        .filter((img) => img && img.image_url)
+        .map((img, index) => ({
+          id: img.id,
+          imageUrl: String(img.image_url),
+          caption: String(img.legende || ''),
+          order: Number(img.ordre ?? index),
+        }))
+    : [];
+
   const publishedIso = apiAnn.date_publication || apiAnn.created_at || null;
   const updatedIso = apiAnn.updated_at || null;
 
   return {
     id: apiAnn.id,
+    typePublication,
+    typeLabel,
+    isDetailedArticle,
     title: String(apiAnn.titre || ''),
+    summary,
     category: String(apiAnn.categorie || 'Vie associative'),
     imageUrl: apiAnn.image_url || null,
     imagePath: apiAnn.image_path || null,
     content,
-    excerpt: content,
+    excerpt: summary,
+    additionalImages,
     dateIso: publishedIso,
     date: formatAnnouncementDate(publishedIso),
     fullDate: formatAnnouncementFullDate(publishedIso),
@@ -102,10 +150,13 @@ export function normalizeApiAnnouncement(apiAnn) {
 export async function fetchPublicAnnouncements({
   search = '',
   category = 'ALL',
+  typePublication = 'ALL',
   limit = null,
 } = {}) {
   try {
     const cleanCategory = String(category || '').trim();
+    const cleanType = String(typePublication || '').trim().toUpperCase();
+
     const response = await apiClient.get('/api/annonces', {
       params: {
         search: String(search || '').trim() || undefined,
@@ -113,6 +164,8 @@ export async function fetchPublicAnnouncements({
           cleanCategory && cleanCategory.toUpperCase() !== 'ALL'
             ? cleanCategory
             : undefined,
+        type_publication:
+          cleanType && cleanType !== 'ALL' ? cleanType : undefined,
         limit: limit && Number(limit) > 0 ? Number(limit) : undefined,
       },
     });
@@ -134,7 +187,7 @@ export async function fetchPublicAnnouncements({
       ),
     };
   } catch (error) {
-    return extractApiError(error, 'Impossible de charger les annonces.');
+    return extractApiError(error, 'Impossible de charger les publications.');
   }
 }
 
@@ -145,7 +198,7 @@ export async function fetchPublicAnnouncementById(announcementId) {
       ok: false,
       status: 404,
       code: 'NOT_FOUND',
-      error: 'L’annonce demandée est introuvable.',
+      error: 'La publication demandée est introuvable.',
     };
   }
 
@@ -157,7 +210,7 @@ export async function fetchPublicAnnouncementById(announcementId) {
         ok: false,
         status: 404,
         code: 'NOT_FOUND',
-        error: 'L’annonce demandée est introuvable.',
+        error: 'La publication demandée est introuvable.',
       };
     }
 
@@ -168,7 +221,7 @@ export async function fetchPublicAnnouncementById(announcementId) {
   } catch (error) {
     return extractApiError(
       error,
-      'Impossible de charger cette annonce pour le moment.'
+      'Impossible de charger cette publication pour le moment.'
     );
   }
 }
@@ -180,7 +233,14 @@ function buildAnnouncementMultipartPayload(formData, { isUpdate = false } = {}) 
     payload.append('_method', 'PUT');
   }
 
+  const typePublication =
+    formData.typePublication === PUBLICATION_TYPES.ARTICLE
+      ? PUBLICATION_TYPES.ARTICLE
+      : PUBLICATION_TYPES.SHORT;
+
+  payload.append('type_publication', typePublication);
   payload.append('titre', String(formData.title || '').trim());
+  payload.append('resume', String(formData.summary || '').trim());
   payload.append('categorie', String(formData.category || '').trim());
   payload.append('contenu', String(formData.content || '').trim());
 
@@ -188,6 +248,24 @@ function buildAnnouncementMultipartPayload(formData, { isUpdate = false } = {}) 
     payload.append('image', formData.imageFile);
   } else if (isUpdate && formData.removeImage) {
     payload.append('supprimer_image', '1');
+  }
+
+  if (typePublication === PUBLICATION_TYPES.ARTICLE) {
+    if (Array.isArray(formData.additionalImageFiles)) {
+      formData.additionalImageFiles.forEach((file) => {
+        if (file instanceof File) {
+          payload.append('images_supplementaires[]', file);
+        }
+      });
+    }
+
+    if (isUpdate && Array.isArray(formData.removedImageIds)) {
+      formData.removedImageIds.forEach((imageId) => {
+        if (imageId !== null && imageId !== undefined && imageId !== '') {
+          payload.append('supprimer_images_ids[]', String(imageId));
+        }
+      });
+    }
   }
 
   return payload;
@@ -204,11 +282,11 @@ export async function createAnnouncementApi(formData) {
     return {
       ok: true,
       message:
-        response.data?.message || 'L’annonce est maintenant publiée.',
+        response.data?.message || 'La publication est maintenant en ligne.',
       announcement: normalizeApiAnnouncement(response.data?.annonce),
     };
   } catch (error) {
-    return extractApiError(error, 'Impossible de publier cette annonce.');
+    return extractApiError(error, 'Impossible de publier ce contenu.');
   }
 }
 
@@ -244,10 +322,10 @@ export async function deleteAnnouncementApi(announcementId) {
 
     return {
       ok: true,
-      message: response.data?.message || 'L’annonce a été supprimée.',
+      message: response.data?.message || 'La publication a été supprimée.',
       deletedId: response.data?.deleted_id ?? announcementId,
     };
   } catch (error) {
-    return extractApiError(error, 'Impossible de supprimer cette annonce.');
+    return extractApiError(error, 'Impossible de supprimer cette publication.');
   }
 }
