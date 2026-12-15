@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Link,
   NavLink,
   Outlet,
   useLocation,
@@ -10,6 +9,7 @@ import { ROLES } from '../data/authMockData';
 import { useAuth } from '../context/AuthContext';
 import { fetchMembershipRequests } from '../services/membershipApiService';
 import EliteLogo from '../components/EliteLogo';
+import EliteLogoLink from '../components/EliteLogoLink';
 import sunIcon from '../assets/icons/sun.svg';
 import moonIcon from '../assets/icons/moon.svg';
 import bellIcon from '../assets/icons/bell.svg';
@@ -384,13 +384,12 @@ function ManagementLayout() {
         data-node-id="2:59171"
       >
         {/* Identité Agora (2:59172) */}
-        <Link
-          to="/"
+        <EliteLogoLink
           className="management-layout__brand"
           data-node-id="2:59172"
         >
           <EliteLogo size="sm" showCampus />
-        </Link>
+        </EliteLogoLink>
 
         {/* Sous-titre université (2:59177) */}
         <p className="management-layout__university" data-node-id="2:59177">
@@ -474,13 +473,13 @@ function ManagementLayout() {
           </p>
 
           {/* Identité Agora Mobile (2:59336) */}
-          <Link
-            to="/"
+          <EliteLogoLink
             className="management-layout__mobile-brand"
+            onClick={() => setMobileMenuOpen(false)}
             data-node-id="2:59336"
           >
             <EliteLogo size="sm" showCampus />
-          </Link>
+          </EliteLogoLink>
 
           {/* Outils barre supérieure (2:59205 / 2:59341) */}
           <div className="management-layout__tools" data-node-id="2:59205">

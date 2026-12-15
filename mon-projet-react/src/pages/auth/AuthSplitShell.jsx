@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import EliteLogo from '../../components/EliteLogo';
+import EliteLogoLink from '../../components/EliteLogoLink';
 import authEliteBg from '../../assets/images/auth-elite-bg.jpg';
 import heroEliteImg from '../../assets/images/hero-elite.jpg';
 import './AuthPages.css';
@@ -21,13 +22,9 @@ function AuthSplitShell({ children, variant = 'login', size = 'sm' }) {
 
       {/* Barre supérieure minimaliste */}
       <header className="auth-topbar">
-        <Link
-          to="/"
-          className="auth-topbar__brand"
-          aria-label="ELITE — Retour à l’accueil"
-        >
+        <EliteLogoLink className="auth-topbar__brand">
           <EliteLogo size="sm" variant="inverse" showCampus />
-        </Link>
+        </EliteLogoLink>
 
         <Link to="/" className="auth-topbar__back">
           ← Retour à l’accueil

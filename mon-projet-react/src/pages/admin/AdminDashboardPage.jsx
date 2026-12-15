@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   changePresidentApi,
@@ -11,6 +11,7 @@ import {
   reactivateBoardAccountApi,
 } from '../../services/adminApiService';
 import EliteLogo from '../../components/EliteLogo';
+import EliteLogoLink from '../../components/EliteLogoLink';
 import './AdminDashboardPage.css';
 
 const INITIAL_PRESIDENT_FORM = {
@@ -278,10 +279,10 @@ function AdminDashboardPage() {
     <div className="admin-shell">
       <header className="admin-topbar">
         <div className="admin-topbar__inner">
-          <Link to="/admin" className="admin-topbar__brand">
+          <EliteLogoLink className="admin-topbar__brand">
             <EliteLogo size="sm" showCampus={false} />
             <span className="admin-topbar__badge">Administration</span>
-          </Link>
+          </EliteLogoLink>
 
           <div className="admin-topbar__actions">
             {user && (

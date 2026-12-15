@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthSplitShell from './AuthSplitShell';
 import { MEMBERSHIP_STATUS, ROLES } from '../../data/authMockData';
 import { useAuth } from '../../context/AuthContext';
+import { getDefaultRouteForRole } from '../../routes/roleNavigation';
 import { getInitialLoginForm } from '../../services/authService';
 
 const DEV_TEST_PROFILES = [
@@ -100,25 +101,6 @@ function CheckMarkIcon() {
       />
     </svg>
   );
-}
-
-function getDefaultRouteForRole(role) {
-  if (role === ROLES.ADMIN) {
-    return '/admin';
-  }
-  if (role === ROLES.TREASURER) {
-    return '/tresorier/tresorerie';
-  }
-  if (role === ROLES.PRESIDENT) {
-    return '/president/dashboard';
-  }
-  if (role === ROLES.SECRETARY) {
-    return '/secretaire/dashboard';
-  }
-  if (role === ROLES.STUDENT) {
-    return '/etudiant/profil';
-  }
-  return '/';
 }
 
 function LoginPage() {
