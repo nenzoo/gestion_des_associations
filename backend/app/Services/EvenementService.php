@@ -29,8 +29,10 @@ class EvenementService
         ?string $statut = null,
         ?Utilisateur $viewer = null,
     ): Collection {
+        InscriptionService::expireStalePendingRequests();
+
         $query = Evenement::query()
-            ->withCount(['activeInscriptions', 'inscriptions'])
+            ->withCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions'])
             ->where('statut', '!=', StatutEvenement::BROUILLON);
 
         if ($statut === null || $statut === '' || $statut === StatutEvenement::A_VENIR->value) {
@@ -79,10 +81,12 @@ class EvenementService
         ?string $categorie = null,
         ?string $search = null,
     ): array {
+        InscriptionService::expireStalePendingRequests();
+
         $now = now();
         $normalizedTab = strtoupper(trim($tab));
 
-        $query = Evenement::query()->withCount(['activeInscriptions', 'inscriptions']);
+        $query = Evenement::query()->withCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions']);
 
         match ($normalizedTab) {
             'UPCOMING' => $query->where('statut', StatutEvenement::A_VENIR)
@@ -114,7 +118,7 @@ class EvenementService
             ->get();
 
         $brouillons = Evenement::query()
-            ->withCount(['activeInscriptions', 'inscriptions'])
+            ->withCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions'])
             ->where('statut', StatutEvenement::BROUILLON)
             ->orderByDesc('updated_at')
             ->get();
@@ -150,17 +154,19 @@ class EvenementService
 
     public function loadForViewer(Evenement $evenement, ?Utilisateur $viewer = null): Evenement
     {
-        $evenement->loadCount(['activeInscriptions', 'inscriptions']);
+        InscriptionService::expireStalePendingRequests($evenement->id);
+        $evenement->loadCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions']);
 
         if ($viewer !== null) {
-            $evenement->setAttribute(
-                'viewer_is_registered',
-                Inscription::query()
-                    ->where('utilisateur_id', $viewer->id)
-                    ->where('evenement_id', $evenement->id)
-                    ->where('statut', StatutInscription::ACTIVE)
-                    ->exists()
-            );
+            /** @var Inscription|null $viewerInscription */
+            $viewerInscription = Inscription::query()
+                ->where('utilisateur_id', $viewer->id)
+                ->where('evenement_id', $evenement->id)
+                ->first();
+
+            $evenement->setAttribute('viewer_is_registered', $viewerInscription?->isConfirmed() ?? false);
+            $evenement->setAttribute('viewer_is_pending_payment', $viewerInscription?->isPendingPayment() ?? false);
+            $evenement->setAttribute('viewer_registration_status', $viewerInscription?->statut->value);
         }
 
         return $evenement;
@@ -219,7 +225,7 @@ class EvenementService
             throw $e;
         }
 
-        return $evenement->loadCount(['activeInscriptions', 'inscriptions']);
+        return $evenement->loadCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions']);
     }
 
     /**
@@ -310,10 +316,11 @@ class EvenementService
                     );
                 }
 
-                $activeRegistrations = $locked->activeInscriptions()->count();
-                if ($nextCapacite < $activeRegistrations) {
+                InscriptionService::expireStalePendingRequests($locked->id);
+                $occupiedRegistrations = $locked->seatOccupyingInscriptions()->count();
+                if ($nextCapacite < $occupiedRegistrations) {
                     throw new BusinessRuleException(
-                        message: "La capacité ne peut pas être inférieure au nombre d’inscrits actuels ({$activeRegistrations}).",
+                        message: "La capacité ne peut pas être inférieure au nombre de places déjà occupées ({$occupiedRegistrations}).",
                         errorCode: 'CAPACITY_BELOW_REGISTRATIONS',
                         statusCode: 422,
                         field: 'capacite_max',
@@ -341,7 +348,7 @@ class EvenementService
                     'statut' => ($locked->isDraft() && $publish) ? StatutEvenement::A_VENIR : $locked->statut,
                 ]);
 
-                return $locked->fresh()->loadCount(['activeInscriptions', 'inscriptions']);
+                return $locked->fresh()->loadCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions']);
             });
         } catch (\Throwable $e) {
             if ($newImagePath !== null) {
@@ -399,14 +406,15 @@ class EvenementService
 
             $cancelledCount = Inscription::query()
                 ->where('evenement_id', $locked->id)
-                ->where('statut', StatutInscription::ACTIVE)
+                ->whereIn('statut', StatutInscription::seatOccupyingValues())
                 ->update([
                     'statut' => StatutInscription::ANNULEE->value,
+                    'date_expiration_paiement' => null,
                     'updated_at' => now(),
                 ]);
 
             return [
-                'evenement' => $locked->fresh()->loadCount(['activeInscriptions', 'inscriptions']),
+                'evenement' => $locked->fresh()->loadCount(['activeInscriptions', 'pendingPaymentInscriptions', 'inscriptions']),
                 'cancelled_inscriptions_count' => $cancelledCount,
             ];
         });
@@ -535,17 +543,18 @@ class EvenementService
             return $evenements;
         }
 
-        $registeredEventIds = Inscription::query()
+        $viewerInscriptions = Inscription::query()
             ->where('utilisateur_id', $viewer->id)
-            ->where('statut', StatutInscription::ACTIVE)
             ->whereIn('evenement_id', $evenements->pluck('id'))
-            ->pluck('evenement_id')
-            ->all();
-
-        $registeredSet = array_flip($registeredEventIds);
+            ->get()
+            ->keyBy('evenement_id');
 
         foreach ($evenements as $evenement) {
-            $evenement->setAttribute('viewer_is_registered', isset($registeredSet[$evenement->id]));
+            /** @var Inscription|null $ins */
+            $ins = $viewerInscriptions->get($evenement->id);
+            $evenement->setAttribute('viewer_is_registered', $ins?->isConfirmed() ?? false);
+            $evenement->setAttribute('viewer_is_pending_payment', $ins?->isPendingPayment() ?? false);
+            $evenement->setAttribute('viewer_registration_status', $ins?->statut->value);
         }
 
         return $evenements;

@@ -103,9 +103,20 @@ export function normalizeApiEvent(apiEvent) {
   const category = apiEvent.categorie || 'Non classé';
   const totalCapacity = Number(apiEvent.capacite_max) || 0;
   const registeredCount = Number(apiEvent.inscrits_count) || 0;
-  const remainingSeats = Number(apiEvent.places_restantes ?? Math.max(0, totalCapacity - registeredCount));
+  const pendingPaymentCount = Number(apiEvent.en_attente_paiement_count) || 0;
+  const occupiedSeatsCount = Number(
+    apiEvent.places_occupees_count ?? registeredCount + pendingPaymentCount
+  );
+  const remainingSeats = Number(
+    apiEvent.places_restantes ?? Math.max(0, totalCapacity - occupiedSeatsCount)
+  );
   const statutEffectif = apiEvent.statut_effectif || apiEvent.statut || 'A_VENIR';
   const tarifString = String(apiEvent.tarif ?? '0.00');
+  const tarifCents = Number(apiEvent.tarif_centimes ?? 0);
+  const isPaid =
+    apiEvent.est_payant !== undefined
+      ? Boolean(apiEvent.est_payant)
+      : tarifCents > 0 || Number(tarifString) > 0;
 
   return {
     id: apiEvent.id,
@@ -126,11 +137,18 @@ export function normalizeApiEvent(apiEvent) {
     ...dateFields,
     totalCapacity,
     registeredCount,
+    pendingPaymentCount,
+    occupiedSeatsCount,
     totalInscriptionsCount: Number(apiEvent.total_inscriptions_count) || 0,
     remainingSeats,
     remainingSeatsText: formatRemainingSeatsText(remainingSeats),
-    registrationGaugeText: `${registeredCount} / ${totalCapacity}`,
+    registrationGaugeText:
+      pendingPaymentCount > 0
+        ? `${registeredCount} conf. · ${pendingPaymentCount} att. / ${totalCapacity}`
+        : `${registeredCount} / ${totalCapacity}`,
     priceAmount: tarifString,
+    tarifCents,
+    isPaid,
     priceText: formatPriceText(tarifString),
     status: apiEvent.statut || 'A_VENIR',
     statutEffectif,
@@ -144,12 +162,50 @@ export function normalizeApiEvent(apiEvent) {
         ? 'PAST'
         : 'UPCOMING',
     isRegistered: Boolean(apiEvent.est_inscrit),
+    isPendingPayment: Boolean(apiEvent.est_en_attente_paiement),
+    viewerRegistrationStatus: apiEvent.statut_inscription_viewer || null,
     isCancelled: statutEffectif === 'ANNULE',
     isFull: Boolean(apiEvent.est_complet),
     isCancellationClosed: Boolean(apiEvent.annulation_fermee),
     canRegister: Boolean(apiEvent.peut_sinscrire),
     canPhysicalDelete: Boolean(apiEvent.peut_supprimer_physiquement),
     confirmedBadgeLabel: STUDENT_REGISTRATION_LABELS.confirmedBadge,
+  };
+}
+
+export function normalizeApiInscription(apiInscription) {
+  if (!apiInscription || typeof apiInscription !== 'object') {
+    return null;
+  }
+
+  const amount = String(apiInscription.montant_tarif ?? '0.00');
+  const amountCents = Number(apiInscription.montant_tarif_centimes ?? 0);
+
+  return {
+    id: apiInscription.id,
+    dateInscription: apiInscription.date_inscription || null,
+    status: apiInscription.statut || 'ACTIVE',
+    displayStatus: apiInscription.statut_affichage || apiInscription.statut || 'CONFIRME',
+    isConfirmed: Boolean(apiInscription.est_confirmee),
+    isPendingPayment: Boolean(apiInscription.est_en_attente_paiement),
+    isExpired: Boolean(apiInscription.est_expiree),
+    isCancelled: Boolean(apiInscription.est_annulee),
+    isPaid: Boolean(apiInscription.est_payante),
+    amount,
+    amountCents,
+    amountText: formatPriceText(amount),
+    paymentExpiresAt: apiInscription.date_expiration_paiement || null,
+    remainingPaymentSeconds:
+      apiInscription.secondes_restantes_paiement ?? null,
+    paymentConfirmedAt: apiInscription.date_confirmation_paiement || null,
+    confirmedBy: apiInscription.confirme_par || null,
+    operationFinanciereId: apiInscription.operation_financiere_id ?? null,
+    operationFinanciere: apiInscription.operation_financiere || null,
+    student: apiInscription.utilisateur || null,
+    eventId: apiInscription.evenement_id,
+    event: apiInscription.evenement
+      ? normalizeApiEvent(apiInscription.evenement)
+      : null,
   };
 }
 
@@ -379,18 +435,31 @@ export async function fetchStudentRegistrations() {
   try {
     const response = await apiClient.get('/api/mes-inscriptions');
     const data = response.data || {};
-    const confirmedEvents = Array.isArray(data.inscriptions)
-      ? data.inscriptions
-          .map((ins) => normalizeApiEvent(ins.evenement))
-          .filter(Boolean)
+    const inscriptions = Array.isArray(data.inscriptions)
+      ? data.inscriptions.map(normalizeApiInscription).filter(Boolean)
       : [];
+    const confirmedInscriptions = inscriptions.filter((ins) => ins.isConfirmed);
+    const pendingInscriptions = inscriptions.filter(
+      (ins) => ins.isPendingPayment
+    );
+    const expiredInscriptions = inscriptions.filter((ins) => ins.isExpired);
+    const cancelledInscriptions = inscriptions.filter((ins) => ins.isCancelled);
+    const confirmedEvents = confirmedInscriptions
+      .map((ins) => ins.event)
+      .filter(Boolean);
     const suggestedEvents = Array.isArray(data.suggestions)
       ? data.suggestions.map(normalizeApiEvent).filter(Boolean)
       : [];
 
     return {
       ok: true,
-      confirmedCount: data.confirmed_count ?? confirmedEvents.length,
+      confirmedCount: data.confirmed_count ?? confirmedInscriptions.length,
+      pendingCount: data.pending_count ?? pendingInscriptions.length,
+      inscriptions,
+      confirmedInscriptions,
+      pendingInscriptions,
+      expiredInscriptions,
+      cancelledInscriptions,
       confirmedEvents,
       suggestedEvents,
       labels: { ...STUDENT_REGISTRATION_LABELS },
@@ -399,6 +468,36 @@ export async function fetchStudentRegistrations() {
     return extractApiError(
       error,
       'Impossible de charger tes inscriptions aux événements.'
+    );
+  }
+}
+
+export async function fetchEventRegistrationsForManagement(eventId) {
+  try {
+    const response = await apiClient.get(
+      `/api/gestion/evenements/${eventId}/inscriptions`
+    );
+    const data = response.data || {};
+    const inscriptions = Array.isArray(data.inscriptions)
+      ? data.inscriptions.map(normalizeApiInscription).filter(Boolean)
+      : [];
+
+    return {
+      ok: true,
+      event: normalizeApiEvent(data.evenement),
+      inscriptions,
+      counts: {
+        confirmed: data.counts?.confirmed ?? 0,
+        pendingPayment: data.counts?.pending_payment ?? 0,
+        expired: data.counts?.expired ?? 0,
+        cancelled: data.counts?.cancelled ?? 0,
+        total: data.counts?.total ?? inscriptions.length,
+      },
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible de charger la liste des inscriptions de cet événement.'
     );
   }
 }
@@ -412,8 +511,10 @@ export async function registerForEventApi(eventId) {
     return {
       ok: true,
       message: response.data?.message || 'Ton inscription est confirmée.',
+      inscription: normalizeApiInscription(response.data?.inscription),
       event: normalizeApiEvent(response.data?.evenement),
       reactivated: Boolean(response.data?.reactivated),
+      requiresPayment: Boolean(response.data?.requires_payment),
     };
   } catch (error) {
     return extractApiError(error, 'Impossible de t’inscrire à cet événement.');

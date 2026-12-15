@@ -628,3 +628,152 @@
     width: 100%;
   }
 }
+
+
+/* Demandes d'inscription payantes (EN_ATTENTE_PAIEMENT) & Historique */
+.student-registration-badge--pending {
+  background: #ffffff;
+  color: #111111;
+  border: 1px dashed #111111;
+}
+
+.student-pending-section,
+.student-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.student-pending-section__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.student-pending-section__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111111;
+}
+
+.student-pending-section__subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: #525252;
+}
+
+.student-pending-list,
+.student-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.student-pending-card {
+  background: #fafafa;
+  border: 1px solid #d4d4d4;
+  border-left: 4px solid #111111;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.student-pending-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.student-pending-card__countdown {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111111;
+  background: #ffffff;
+  border: 1px solid #d4d4d4;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.student-pending-card__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #111111;
+}
+
+.student-pending-card__meta {
+  margin: 0;
+  font-size: 14px;
+  color: #525252;
+}
+
+.student-pending-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 14px;
+  color: #171717;
+}
+
+.student-pending-card__notice {
+  margin: 0;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #262626;
+}
+
+.student-pending-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.student-pending-card__warning {
+  font-size: 13px;
+  font-weight: 600;
+  color: #404040;
+}
+
+.student-history-row {
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.student-history-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.student-history-row__title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #171717;
+}
+
+.student-history-row__meta {
+  margin: 0;
+  font-size: 13px;
+  color: #525252;
+}

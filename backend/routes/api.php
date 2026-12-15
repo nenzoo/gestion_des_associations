@@ -68,6 +68,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('/membres/{utilisateur}/reactiver', [MembreController::class, 'reactivate']);
 
             Route::get('/gestion/evenements', [EvenementController::class, 'indexManagement']);
+            Route::get('/gestion/evenements/{evenement}/inscriptions', [InscriptionController::class, 'eventRegistrationsForManagement']);
             Route::post('/evenements', [EvenementController::class, 'store']);
             Route::put('/evenements/{evenement}', [EvenementController::class, 'update']);
             Route::post('/evenements/{evenement}/annuler', [EvenementController::class, 'cancel']);
@@ -91,6 +92,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
             Route::put('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'update']);
             Route::delete('/operations-financieres/{operationFinanciere}', [OperationFinanciereController::class, 'destroy']);
             Route::post('/operations-financieres/{operationFinanciere}/regulariser', [OperationFinanciereController::class, 'regularize']);
+            Route::get('/tresorerie/paiements-inscriptions', [InscriptionController::class, 'treasuryPayments']);
+            Route::post('/inscriptions/{inscription}/confirmer-paiement', [InscriptionController::class, 'confirmPayment']);
         });
 
         // Gestion du bureau — Nomination / remplacement Secrétaire et Trésorier (PRESIDENT uniquement)

@@ -68,9 +68,10 @@ function StudentEventsPage() {
     setErrorMessage('');
     setIsMutating(true);
 
-    const result = event.isRegistered
-      ? await cancelRegistrationApi(event.id)
-      : await registerForEventApi(event.id);
+    const result =
+      event.isRegistered || event.isPendingPayment
+        ? await cancelRegistrationApi(event.id)
+        : await registerForEventApi(event.id);
     setIsMutating(false);
 
     if (!result.ok) {
@@ -188,11 +189,14 @@ function StudentEventsPage() {
         <div className="student-events-grid" data-node-id="2:58000">
           {filteredEvents.map((event) => {
             const isRegistered = Boolean(event.isRegistered);
+            const isPendingPayment = Boolean(event.isPendingPayment);
             const isCancelled = Boolean(event.isCancelled);
             const isFull = Boolean(event.isFull);
             const isCancellationClosed = Boolean(event.isCancellationClosed);
 
-            let actionLabel = 'M’inscrire';
+            let actionLabel = event.isPaid
+              ? 'Demander une inscription'
+              : 'S’inscrire';
             let actionVariant = 'primary';
             let actionIcon = plusIcon;
             let actionDisabled = false;
@@ -209,6 +213,11 @@ function StudentEventsPage() {
               actionVariant = 'secondary';
               actionIcon = null;
               actionDisabled = isCancellationClosed;
+            } else if (isPendingPayment) {
+              actionLabel = 'Annuler ma demande';
+              actionVariant = 'secondary';
+              actionIcon = null;
+              actionDisabled = false;
             } else if (isFull) {
               actionLabel = 'Complet';
               actionVariant = 'secondary';
@@ -218,17 +227,21 @@ function StudentEventsPage() {
 
             return (
               <div key={event.id} className="student-registration-item">
-                {(isRegistered || isCancelled) && (
+                {(isRegistered || isPendingPayment || isCancelled) && (
                   <span
                     className={`student-registration-badge ${
                       isCancelled
                         ? 'student-registration-badge--cancelled'
+                        : isPendingPayment
+                        ? 'student-registration-badge--pending'
                         : ''
                     }`}
                   >
                     {isCancelled
                       ? 'Événement annulé'
-                      : event.confirmedBadgeLabel}
+                      : isPendingPayment
+                      ? 'En attente de paiement'
+                      : 'Participation confirmée'}
                   </span>
                 )}
 

@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\ActionAuditTresorerie;
 use App\Enums\TypeOperation;
 use App\Exceptions\BusinessRuleException;
+use App\Models\Evenement;
+use App\Models\Inscription;
 use App\Models\OperationFinanciere;
 use App\Models\OperationFinanciereAudit;
 use App\Models\Utilisateur;
@@ -338,6 +340,71 @@ class TresorerieService
     }
 
     /**
+     * Crée automatiquement une recette comptable liée à une inscription payante confirmée.
+     * DOIT être exécutée dans la transaction SQL de confirmation du paiement afin de garantir
+     * l'atomicité complète (confirmation + recette + audit).
+     */
+    public function createForConfirmedInscription(
+        Utilisateur $tresorier,
+        Inscription $inscription,
+        Evenement $evenement,
+    ): OperationFinanciere {
+        $cents = $inscription->tarifCents();
+        if ($cents <= 0) {
+            throw new BusinessRuleException(
+                message: 'Impossible d’enregistrer une recette pour un montant nul ou invalide.',
+                errorCode: 'INVALID_PAYMENT_AMOUNT',
+                statusCode: 422,
+            );
+        }
+
+        if (OperationFinanciere::query()->where('inscription_id', $inscription->id)->exists()) {
+            throw new BusinessRuleException(
+                message: 'Une recette existe déjà en trésorerie pour cette inscription.',
+                errorCode: 'RECEIPT_ALREADY_EXISTS',
+                statusCode: 409,
+            );
+        }
+
+        $inscription->loadMissing('utilisateur');
+        $etudiant = $inscription->utilisateur;
+        $studentName = $etudiant !== null
+            ? trim($etudiant->prenom.' '.$etudiant->nom)
+            : "Étudiant #{$inscription->utilisateur_id}";
+        $studentEmail = $etudiant?->email ?? '';
+
+        $today = self::todayAccountingDate();
+        $normalizedAmount = self::centsToDecimalString($cents);
+        $rawDescription = "Inscription événement : {$evenement->titre} — {$studentName}";
+        $description = mb_substr($rawDescription, 0, 255);
+
+        $operation = OperationFinanciere::query()->create([
+            'type_operation' => TypeOperation::RECETTE,
+            'description' => $description,
+            'categorie' => 'Billetterie',
+            'montant' => $normalizedAmount,
+            'date_operation' => $today,
+            'note' => trim("Paiement physique confirmé pour l’inscription #{$inscription->id}".($studentEmail !== '' ? " ({$studentEmail})" : '')),
+            'justificatif' => "INS-{$inscription->id}",
+            'est_regularisation' => false,
+            'operation_origine_id' => null,
+            'inscription_id' => $inscription->id,
+            'motif_regularisation' => null,
+            'utilisateur_id' => $tresorier->id,
+        ]);
+
+        $this->recordAudit(
+            operationId: $operation->id,
+            actor: $tresorier,
+            action: ActionAuditTresorerie::CREATION,
+            oldValues: null,
+            newValues: $operation->toAuditSnapshot(),
+        );
+
+        return $operation->load(['utilisateur', 'operationOrigine'])->loadCount('regularisations');
+    }
+
+    /**
      * Modifie une opération financière UNIQUEMENT si elle appartient à la journée en cours
      * (Africa/Casablanca), interdit toute modification de date, et journalise l'audit.
      *
@@ -354,6 +421,14 @@ class TresorerieService
                 ->whereKey($operation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($locked->inscription_id !== null) {
+                throw new BusinessRuleException(
+                    message: 'Cette recette est liée à un paiement d’inscription confirmé et ne peut pas être modifiée directement.',
+                    errorCode: 'INSCRIPTION_RECEIPT_IMMUTABLE',
+                    statusCode: 403,
+                );
+            }
 
             if (self::isOperationLocked($locked)) {
                 throw new BusinessRuleException(
@@ -416,6 +491,14 @@ class TresorerieService
                 ->whereKey($operation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($locked->inscription_id !== null) {
+                throw new BusinessRuleException(
+                    message: 'Cette recette est liée à un paiement d’inscription confirmé et ne peut pas être supprimée.',
+                    errorCode: 'INSCRIPTION_RECEIPT_IMMUTABLE',
+                    statusCode: 403,
+                );
+            }
 
             if (self::isOperationLocked($locked)) {
                 throw new BusinessRuleException(

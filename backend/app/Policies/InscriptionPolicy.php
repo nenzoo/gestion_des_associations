@@ -31,6 +31,24 @@ class InscriptionPolicy
         return true;
     }
 
+    public function viewPaymentsForTreasury(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->isActiveMember()
+            && $utilisateur->role === Role::TRESORIER;
+    }
+
+    public function confirmPayment(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->isActiveMember()
+            && $utilisateur->role === Role::TRESORIER;
+    }
+
+    public function viewEventRegistrationsForManagement(Utilisateur $utilisateur): bool
+    {
+        return $utilisateur->isActiveMember()
+            && in_array($utilisateur->role, [Role::PRESIDENT, Role::SECRETAIRE], true);
+    }
+
     private function isActiveStudent(Utilisateur $utilisateur): bool
     {
         return $utilisateur->isActiveMember()

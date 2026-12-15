@@ -6,6 +6,7 @@ import {
 } from '../data/treasuryMockData.js';
 import { apiClient, ensureCsrfCookie, extractApiError } from './apiClient.js';
 import { CURRENCY_SYMBOL, formatCentsToMad } from '../utils/currency.js';
+import { normalizeApiInscription } from './eventApiService.js';
 
 const MAX_CHART_BAR_HEIGHT_PX = 110;
 const MAX_AMOUNT_CENTS = 9999999999; // DECIMAL(10,2) : 99 999 999,99 DH
@@ -217,6 +218,8 @@ export function normalizeApiOperation(apiOp) {
     isEditable: apiOp.est_modifiable !== false && !apiOp.est_verrouillee,
     isRegularization: Boolean(apiOp.est_regularisation),
     originOperationId: apiOp.operation_origine_id ?? null,
+    inscriptionId: apiOp.inscription_id ?? null,
+    isFromInscription: Boolean(apiOp.est_issue_inscription || apiOp.inscription_id),
     regularizationReason: String(apiOp.motif_regularisation || ''),
     originOperation: apiOp.operation_origine || null,
     regularizationsCount: Number(apiOp.regularisations_count ?? 0),
@@ -637,4 +640,63 @@ export function buildTreasuryCsv(transactions = []) {
   });
 
   return `\uFEFF${[header, ...rows].join('\n')}\n`;
+}
+
+export async function fetchTreasuryInscriptionPayments({
+  statut = 'EN_ATTENTE_PAIEMENT',
+  search = '',
+} = {}) {
+  try {
+    const response = await apiClient.get('/api/tresorerie/paiements-inscriptions', {
+      params: {
+        statut: statut && statut !== 'ALL' ? statut : undefined,
+        search: search.trim() || undefined,
+      },
+    });
+
+    const data = response.data || {};
+    const inscriptions = Array.isArray(data.inscriptions)
+      ? data.inscriptions.map(normalizeApiInscription).filter(Boolean)
+      : [];
+
+    return {
+      ok: true,
+      inscriptions,
+      counts: {
+        pending: data.counts?.pending ?? 0,
+        confirmed: data.counts?.confirmed ?? 0,
+        expired: data.counts?.expired ?? 0,
+        cancelled: data.counts?.cancelled ?? 0,
+        total: data.counts?.total ?? inscriptions.length,
+      },
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible de charger les demandes de paiement des inscriptions.'
+    );
+  }
+}
+
+export async function confirmInscriptionPaymentApi(inscriptionId) {
+  try {
+    await ensureCsrfCookie();
+    const response = await apiClient.post(
+      `/api/inscriptions/${inscriptionId}/confirmer-paiement`
+    );
+
+    return {
+      ok: true,
+      message:
+        response.data?.message ||
+        'Paiement confirmé et recette enregistrée en trésorerie.',
+      inscription: normalizeApiInscription(response.data?.inscription),
+      operation: response.data?.operation || null,
+    };
+  } catch (error) {
+    return extractApiError(
+      error,
+      'Impossible de confirmer le paiement de cette inscription.'
+    );
+  }
 }

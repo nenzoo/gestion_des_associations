@@ -21,7 +21,7 @@ class OperationFinanciereResource extends JsonResource
         $cents = TresorerieService::extractOperationCents($this->resource);
         $montantString = TresorerieService::centsToDecimalString($cents);
         $recordingDate = TresorerieService::recordingDateOf($this->resource);
-        $isLocked = TresorerieService::isOperationLocked($this->resource);
+        $isLocked = TresorerieService::isOperationLocked($this->resource) || $this->inscription_id !== null;
 
         $auteur = $this->whenLoaded('utilisateur', function () {
             if ($this->utilisateur === null) {
@@ -67,6 +67,8 @@ class OperationFinanciereResource extends JsonResource
             'est_modifiable' => ! $isLocked,
             'est_regularisation' => (bool) $this->est_regularisation,
             'operation_origine_id' => $this->operation_origine_id,
+            'inscription_id' => $this->inscription_id,
+            'est_issue_inscription' => $this->inscription_id !== null,
             'motif_regularisation' => $this->motif_regularisation ?? '',
             'operation_origine' => $origine,
             'regularisations_count' => (int) ($this->regularisations_count ?? 0),

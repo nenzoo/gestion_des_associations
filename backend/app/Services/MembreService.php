@@ -144,13 +144,14 @@ class MembreService
 
                 $cancelledCount = Inscription::query()
                     ->where('utilisateur_id', $lockedMembre->id)
-                    ->where('statut', StatutInscription::ACTIVE)
+                    ->whereIn('statut', StatutInscription::seatOccupyingValues())
                     ->whereHas('evenement', function ($query): void {
                         $query->where('statut', StatutEvenement::A_VENIR)
                             ->where('date_evenement', '>', now());
                     })
                     ->update([
                         'statut' => StatutInscription::ANNULEE->value,
+                        'date_expiration_paiement' => null,
                         'updated_at' => now(),
                     ]);
 

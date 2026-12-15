@@ -71,7 +71,7 @@ class EnumsTest extends TestCase
     public function test_statut_inscription_enum_exposes_exact_expected_values(): void
     {
         $this->assertSame(
-            ['ACTIVE', 'ANNULEE'],
+            ['ACTIVE', 'CONFIRME', 'EN_ATTENTE_PAIEMENT', 'EXPIREE', 'ANNULEE'],
             array_map(static fn (StatutInscription $case): string => $case->value, StatutInscription::cases())
         );
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StatutEvenement;
 use App\Enums\StatutInscription;
+use App\Services\TresorerieService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -109,6 +110,23 @@ class Evenement extends Model
         return StatutEvenement::A_VENIR;
     }
 
+    public function tarifCents(): int
+    {
+        $raw = $this->getRawOriginal('tarif');
+        if (is_string($raw) && preg_match('/^\d+(?:\.\d{1,2})?$/', trim($raw))) {
+            return TresorerieService::decimalStringToCents($raw);
+        }
+
+        $normalized = TresorerieService::normalizeAmountInput($this->tarif ?? '0.00');
+
+        return TresorerieService::decimalStringToCents((string) $normalized);
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->tarifCents() > 0;
+    }
+
     /**
      * @return BelongsTo<Utilisateur, $this>
      */
@@ -126,11 +144,48 @@ class Evenement extends Model
     }
 
     /**
+     * Inscriptions confirmées (ACTIVE pour gratuits/historiques, CONFIRME pour payants validés).
+     *
      * @return HasMany<Inscription, $this>
      */
     public function activeInscriptions(): HasMany
     {
         return $this->hasMany(Inscription::class, 'evenement_id')
-            ->where('statut', StatutInscription::ACTIVE);
+            ->whereIn('statut', StatutInscription::confirmedValues());
+    }
+
+    /**
+     * Demandes d'inscription payantes en attente de paiement et non encore expirées.
+     *
+     * @return HasMany<Inscription, $this>
+     */
+    public function pendingPaymentInscriptions(): HasMany
+    {
+        return $this->hasMany(Inscription::class, 'evenement_id')
+            ->where('statut', StatutInscription::EN_ATTENTE_PAIEMENT->value)
+            ->where(function ($query): void {
+                $query->whereNull('date_expiration_paiement')
+                    ->orWhere('date_expiration_paiement', '>', now());
+            });
+    }
+
+    /**
+     * Ensemble des inscriptions occupant actuellement une place (confirmées + réservations 24h valides).
+     *
+     * @return HasMany<Inscription, $this>
+     */
+    public function seatOccupyingInscriptions(): HasMany
+    {
+        return $this->hasMany(Inscription::class, 'evenement_id')
+            ->where(function ($query): void {
+                $query->whereIn('statut', StatutInscription::confirmedValues())
+                    ->orWhere(function ($pending): void {
+                        $pending->where('statut', StatutInscription::EN_ATTENTE_PAIEMENT->value)
+                            ->where(function ($valid): void {
+                                $valid->whereNull('date_expiration_paiement')
+                                    ->orWhere('date_expiration_paiement', '>', now());
+                            });
+                    });
+            });
     }
 }

@@ -11,20 +11,73 @@ import plusIcon from '../../assets/icons/plus.svg';
 import circleCheckGreenIcon from '../../assets/icons/circle-check-green.svg';
 import './StudentPages.css';
 
-function formatConfirmedSubtitle(count) {
-  if (count === 0) {
-    return 'Aucune inscription confirmée. Retrouve les détails et gère ta participation.';
+const PENDING_PAYMENT_NOTICE =
+  'Votre demande d’inscription est enregistrée. Votre place est réservée temporairement pendant 24 heures. Veuillez effectuer le paiement auprès du Trésorier pour confirmer votre participation.';
+
+function formatConfirmedSubtitle(confirmedCount, pendingCount) {
+  const confirmedPart =
+    confirmedCount === 0
+      ? 'Aucune inscription confirmée'
+      : confirmedCount === 1
+      ? '1 inscription confirmée'
+      : `${confirmedCount} inscriptions confirmées`;
+
+  if (pendingCount > 0) {
+    const pendingPart =
+      pendingCount === 1
+        ? '1 demande en attente de paiement'
+        : `${pendingCount} demandes en attente de paiement`;
+    return `${confirmedPart} · ${pendingPart}.`;
   }
-  if (count === 1) {
-    return '1 inscription confirmée. Retrouve les détails et gère ta participation.';
+
+  return `${confirmedPart}. Retrouve les détails et gère ta participation.`;
+}
+
+function formatRemainingDeadline(isoDate, nowMs) {
+  if (!isoDate) {
+    return 'Délai non précisé';
   }
-  return `${count} inscriptions confirmées. Retrouve les détails et gère ta participation.`;
+  const targetMs = new Date(isoDate).getTime();
+  if (Number.isNaN(targetMs)) {
+    return 'Délai non précisé';
+  }
+  const diffSec = Math.floor((targetMs - nowMs) / 1000);
+  if (diffSec <= 0) {
+    return 'Délai expiré';
+  }
+  const hours = Math.floor(diffSec / 3600);
+  const minutes = Math.floor((diffSec % 3600) / 60);
+  if (hours > 0) {
+    return `${hours} h ${String(minutes).padStart(2, '0')} min restantes`;
+  }
+  return `${Math.max(1, minutes)} min restantes`;
+}
+
+function formatDateTimeFr(isoDate) {
+  if (!isoDate) {
+    return '—';
+  }
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) {
+    return '—';
+  }
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
 }
 
 function StudentRegistrationsPage() {
   const [overview, setOverview] = useState({
     confirmedCount: 0,
-    confirmedEvents: [],
+    pendingCount: 0,
+    confirmedInscriptions: [],
+    pendingInscriptions: [],
+    expiredInscriptions: [],
+    cancelledInscriptions: [],
     suggestedEvents: [],
     labels: { ...STUDENT_REGISTRATION_LABELS },
   });
@@ -33,6 +86,14 @@ function StudentRegistrationsPage() {
   const [isMutating, setIsMutating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -43,7 +104,11 @@ function StudentRegistrationsPage() {
       if (result.ok) {
         setOverview({
           confirmedCount: result.confirmedCount,
-          confirmedEvents: result.confirmedEvents,
+          pendingCount: result.pendingCount ?? 0,
+          confirmedInscriptions: result.confirmedInscriptions ?? [],
+          pendingInscriptions: result.pendingInscriptions ?? [],
+          expiredInscriptions: result.expiredInscriptions ?? [],
+          cancelledInscriptions: result.cancelledInscriptions ?? [],
           suggestedEvents: result.suggestedEvents,
           labels: result.labels,
         });
@@ -97,11 +162,24 @@ function StudentRegistrationsPage() {
     setFeedbackMessage(result.message);
   };
 
-  const { confirmedCount, confirmedEvents, suggestedEvents, labels } = overview;
+  const {
+    confirmedCount,
+    pendingCount,
+    confirmedInscriptions,
+    pendingInscriptions,
+    expiredInscriptions,
+    cancelledInscriptions,
+    suggestedEvents,
+    labels,
+  } = overview;
+
+  const historyInscriptions = [
+    ...expiredInscriptions,
+    ...cancelledInscriptions,
+  ];
 
   return (
     <>
-      {/* En-tête de page (2:59014 Bureau / 2:59095 Mobile) */}
       <div className="student-page-header" data-node-id="2:59014">
         <p className="student-page-header__eyebrow" data-node-id="2:59015">
           MES INSCRIPTIONS
@@ -112,13 +190,12 @@ function StudentRegistrationsPage() {
               Tes prochains rendez-vous
             </h1>
             <p className="student-page-header__subtitle" data-node-id="2:59019">
-              {formatConfirmedSubtitle(confirmedCount)}
+              {formatConfirmedSubtitle(confirmedCount, pendingCount)}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Message d'information (2:59020 Bureau / 2:59101 Mobile) */}
       <div
         className="student-banner student-banner--info"
         data-node-id="2:59020"
@@ -152,21 +229,102 @@ function StudentRegistrationsPage() {
         </div>
       )}
 
-      {/* Grille des inscriptions confirmées (2:59023 Bureau / 2:59104 Mobile) */}
+      {/* Section dédiée aux demandes EN_ATTENTE_PAIEMENT */}
+      {!isLoading && pendingInscriptions.length > 0 && (
+        <section
+          className="student-pending-section"
+          aria-labelledby="student-pending-title"
+        >
+          <div className="student-pending-section__head">
+            <h2
+              id="student-pending-title"
+              className="student-pending-section__title"
+            >
+              Paiements en attente ({pendingInscriptions.length})
+            </h2>
+            <p className="student-pending-section__subtitle">
+              Ces places sont réservées temporairement pendant 24 heures mais ta
+              participation n’est pas encore confirmée.
+            </p>
+          </div>
+
+          <div className="student-pending-list">
+            {pendingInscriptions.map((ins) => {
+              const event = ins.event;
+              if (!event) {
+                return null;
+              }
+              return (
+                <article key={ins.id} className="student-pending-card">
+                  <div className="student-pending-card__top">
+                    <span className="student-registration-badge student-registration-badge--pending">
+                      EN_ATTENTE_PAIEMENT · Paiement nécessaire
+                    </span>
+                    <span className="student-pending-card__countdown">
+                      {formatRemainingDeadline(ins.paymentExpiresAt, nowMs)}
+                    </span>
+                  </div>
+
+                  <h3 className="student-pending-card__title">{event.title}</h3>
+                  <p className="student-pending-card__meta">
+                    {event.schedule} · {event.location}
+                  </p>
+
+                  <div className="student-pending-card__facts">
+                    <span>
+                      <strong>Montant à payer :</strong> {ins.amountText}
+                    </span>
+                    <span>
+                      <strong>Date limite :</strong>{' '}
+                      {formatDateTimeFr(ins.paymentExpiresAt)}
+                    </span>
+                  </div>
+
+                  <p className="student-pending-card__notice">
+                    {PENDING_PAYMENT_NOTICE}
+                  </p>
+
+                  <div className="student-pending-card__actions">
+                    <span className="student-pending-card__warning">
+                      Participation non encore confirmée
+                    </span>
+                    <button
+                      type="button"
+                      className="student-btn-secondary"
+                      disabled={isMutating}
+                      onClick={() => handleCancelRegistration(event)}
+                    >
+                      Annuler ma demande
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Grille des inscriptions confirmées */}
       {isLoading ? (
         <div className="student-placeholder-card">
           <h2 className="student-placeholder-card__title">
             Chargement de tes inscriptions…
           </h2>
         </div>
-      ) : confirmedEvents.length > 0 ? (
+      ) : confirmedInscriptions.length > 0 ? (
         <div className="student-registrations-grid" data-node-id="2:59023">
-          {confirmedEvents.map((event) => {
+          {confirmedInscriptions.map((ins) => {
+            const event = ins.event;
+            if (!event) {
+              return null;
+            }
             const isCancelled = Boolean(event.isCancelled);
             const isCancellationClosed = Boolean(event.isCancellationClosed);
             const badgeText = isCancelled
               ? 'Événement annulé'
-              : event.confirmedBadgeLabel || labels.confirmedBadge;
+              : ins.isPaid
+              ? `CONFIRME · Paiement validé (${ins.amountText})`
+              : 'CONFIRME · Participation confirmée';
             const actionLabel = isCancelled
               ? 'Événement annulé'
               : isCancellationClosed
@@ -175,7 +333,7 @@ function StudentRegistrationsPage() {
 
             return (
               <div
-                key={event.id}
+                key={ins.id}
                 className="student-registration-item"
                 data-node-id="2:59024"
               >
@@ -202,15 +360,71 @@ function StudentRegistrationsPage() {
       ) : (
         <div className="student-placeholder-card">
           <h2 className="student-placeholder-card__title">
-            Aucune inscription active pour le moment
+            Aucune inscription confirmée pour le moment
           </h2>
           <p className="student-placeholder-card__text">
-            Choisis un événement ci-dessous pour réserver ta place.
+            {pendingInscriptions.length > 0
+              ? 'Tes demandes en attente de paiement apparaissent ci-dessus dès validation par le Trésorier.'
+              : 'Choisis un événement ci-dessous pour réserver ta place.'}
           </p>
         </div>
       )}
 
-      {/* Section de suggestion "Et si tu nous rejoignais aussi ?" (2:59064 & 2:59069) */}
+      {/* Historique des demandes expirées ou annulées */}
+      {!isLoading && historyInscriptions.length > 0 && (
+        <section
+          className="student-history-section"
+          aria-labelledby="student-history-title"
+        >
+          <h2
+            id="student-history-title"
+            className="student-pending-section__title"
+          >
+            Historique (expirées et annulées)
+          </h2>
+          <div className="student-history-list">
+            {historyInscriptions.map((ins) => {
+              const event = ins.event;
+              if (!event) {
+                return null;
+              }
+              const canRetry =
+                !event.isCancelled &&
+                !event.isFull &&
+                event.statutEffectif === 'A_VENIR';
+              return (
+                <div key={ins.id} className="student-history-row">
+                  <div className="student-history-row__info">
+                    <span className="student-registration-badge student-registration-badge--cancelled">
+                      {ins.isExpired
+                        ? 'EXPIREE · Délai de paiement dépassé'
+                        : 'ANNULEE · Inscription annulée'}
+                    </span>
+                    <h3 className="student-history-row__title">{event.title}</h3>
+                    <p className="student-history-row__meta">
+                      {event.schedule} · {event.location} · {ins.amountText}
+                    </p>
+                  </div>
+                  {canRetry && (
+                    <button
+                      type="button"
+                      className="student-btn-secondary"
+                      disabled={isMutating}
+                      onClick={() => handleRegister(event.id)}
+                    >
+                      {event.isPaid
+                        ? 'Redemander une inscription'
+                        : 'Me réinscrire'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Section de suggestion */}
       <div className="student-page-header" data-node-id="2:59064">
         <div className="student-page-header__row" data-node-id="2:59065">
           <div className="student-page-header__intro" data-node-id="2:59066">
@@ -259,6 +473,7 @@ function StudentRegistrationsPage() {
               <button
                 type="button"
                 className="student-btn-primary student-btn-primary--mobile-full"
+                disabled={isMutating}
                 onClick={() => handleRegister(event.id)}
                 data-node-id="2:59075"
               >
@@ -268,7 +483,9 @@ function StudentRegistrationsPage() {
                   className="student-btn-icon"
                   data-node-id="2:63213"
                 />
-                <span data-node-id="2:59077">M’inscrire</span>
+                <span data-node-id="2:59077">
+                  {event.isPaid ? 'Demander une inscription' : 'S’inscrire'}
+                </span>
               </button>
             </div>
           ))}

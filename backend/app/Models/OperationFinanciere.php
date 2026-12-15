@@ -41,6 +41,7 @@ class OperationFinanciere extends Model
         'justificatif',
         'est_regularisation',
         'operation_origine_id',
+        'inscription_id',
         'motif_regularisation',
         'utilisateur_id',
     ];
@@ -72,6 +73,14 @@ class OperationFinanciere extends Model
     public function operationOrigine(): BelongsTo
     {
         return $this->belongsTo(self::class, 'operation_origine_id');
+    }
+
+    /**
+     * @return BelongsTo<Inscription, $this>
+     */
+    public function inscription(): BelongsTo
+    {
+        return $this->belongsTo(Inscription::class, 'inscription_id');
     }
 
     /**
@@ -112,6 +121,7 @@ class OperationFinanciere extends Model
             'justificatif' => $this->justificatif,
             'est_regularisation' => (bool) $this->est_regularisation,
             'operation_origine_id' => $this->operation_origine_id,
+            'inscription_id' => $this->inscription_id,
             'motif_regularisation' => $this->motif_regularisation,
         ];
     }

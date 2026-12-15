@@ -12,6 +12,7 @@ import downloadIcon from '../../assets/icons/download.svg';
 import TreasuryTransactionModal from './TreasuryTransactionModal';
 import TreasuryDeleteModal from './TreasuryDeleteModal';
 import TreasuryRegularizeModal from './TreasuryRegularizeModal';
+import TreasuryInscriptionPaymentsSection from './TreasuryInscriptionPaymentsSection';
 import '../president/ManagementPages.css';
 import './TreasuryPage.css';
 
@@ -1080,6 +1081,15 @@ function TreasuryPage() {
           </button>
         </div>
       </div>
+
+      {/* 8A. Paiements physiques des inscriptions aux événements (Trésorier exclusivement) */}
+      {canEdit && (
+        <TreasuryInscriptionPaymentsSection
+          onPaymentConfirmed={() => {
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
 
       {/* 8B. Journal d'audit immuable (lecture seule — Trésorier et Présidence) */}
       <section

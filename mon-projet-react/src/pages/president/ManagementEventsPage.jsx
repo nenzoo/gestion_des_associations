@@ -10,6 +10,7 @@ import {
 } from '../../services/eventApiService';
 import plusIcon from '../../assets/icons/plus.svg';
 import CoverImageField from '../../components/CoverImageField';
+import ManagementEventRegistrationsModal from './ManagementEventRegistrationsModal';
 import './ManagementPages.css';
 
 function SearchFieldIcon() {
@@ -178,6 +179,7 @@ function ManagementEventsPage() {
   const [deleteConsent, setDeleteConsent] = useState(false);
   const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [registrationsModalEvent, setRegistrationsModalEvent] = useState(null);
 
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
@@ -642,6 +644,16 @@ function ManagementEventsPage() {
                     className="management-row-actions"
                     data-node-id="2:60374"
                   >
+                    {evt.statutEffectif !== 'BROUILLON' && (
+                      <button
+                        type="button"
+                        className="management-action-btn management-action-btn--outline"
+                        onClick={() => setRegistrationsModalEvent(evt)}
+                      >
+                        <span>Inscriptions</span>
+                      </button>
+                    )}
+
                     {(evt.statutEffectif === 'A_VENIR' ||
                       evt.statutEffectif === 'BROUILLON') && (
                       <button
@@ -1401,6 +1413,13 @@ function ManagementEventsPage() {
             </div>
           </form>
         </div>
+      )}
+
+      {registrationsModalEvent && (
+        <ManagementEventRegistrationsModal
+          event={registrationsModalEvent}
+          onClose={() => setRegistrationsModalEvent(null)}
+        />
       )}
     </>
   );
